@@ -1,4 +1,4 @@
-import {t} from './i18n.mjs';
+import {onLanguageChange, t, translateMarkup} from './i18n.mjs';
 import {cutLayout} from '../grain.mjs';
 import {partLabelIndex} from '../part-labels.mjs';
 import {reportInputs} from '../report-context.mjs';
@@ -248,6 +248,11 @@ export function createTransportReport(includeInCut, loadCatalog) {
     event.preventDefault();
     if (form.reportValidity()) recalculate();
   };
+
+  onLanguageChange(() => {
+    for (const region of [toolbar, form, weight.querySelector('h3'), loadField]) translateMarkup(region, {includeOptions: false});
+    if (plan) render();
+  });
 
   return {root, show(context) {
     root.hidden = false;

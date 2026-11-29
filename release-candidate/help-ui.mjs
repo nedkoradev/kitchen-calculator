@@ -1,7 +1,7 @@
 import {decorateAction} from '../icons.mjs';
 import {appStorage} from '../safe-storage.mjs';
 import {workspaceHelp} from './help-content.mjs';
-import {t as text} from './i18n.mjs';
+import {onLanguageChange, t as text} from './i18n.mjs';
 
 const preference='nedIQ.help.showAtStartup';
 const quickTitle='Кратко ръководство';
@@ -77,12 +77,15 @@ function renderTopic(topic,heading=true){
 }
 
 export function installHelp(){
- const {guide,topics}=workspaceHelp(document.documentElement.lang);
+ let {guide,topics}=workspaceHelp(document.documentElement.lang);
  const welcome=dialogFrame('welcomeDialog',text);
- welcome.title.textContent=text('Добре дошли в NED-IQ');
- welcome.body.append(element('p',text('Кратко ръководство за начало')));
- renderQuick(welcome.body,guide);
- welcome.body.append(element('p',text('Подробни инструкции в меню „Помощ“')));
+ function renderWelcome(){
+  welcome.title.textContent=text('Добре дошли в NED-IQ');
+  welcome.body.replaceChildren(element('p',text('Кратко ръководство за начало')));
+  renderQuick(welcome.body,guide);
+  welcome.body.append(element('p',text('Подробни инструкции в меню „Помощ“')));
+ }
+ renderWelcome();
  let showAtStartup=appStorage.getItem(preference)!=='off';
  const preferences=[];
  function startupPreference(){
@@ -106,7 +109,8 @@ export function installHelp(){
 
  const help=dialogFrame('helpDialog',text);
  const quickPreference=startupPreference();
- const titles=[text(quickTitle),...topics.map(topic=>topic.title),text(fullTitle)];
+ const getTitles=()=>[text(quickTitle),...topics.map(topic=>topic.title),text(fullTitle)];
+ let titles=getTitles();
  let page=0,section=0;
  function render(){
   const full=page===titles.length-1;
@@ -149,6 +153,15 @@ export function installHelp(){
    welcome.dialog.close();
   }
  },true);
+ onLanguageChange(()=>{
+  ({guide,topics}=workspaceHelp(document.documentElement.lang));
+  titles=getTitles();
+  renderWelcome();
+  document.querySelectorAll('#helpMenu [role="menuitem"]').forEach((item,index)=>{
+   item.textContent=titles[index];
+  });
+  if(help.dialog.open)render();
+ });
  return {
   items:titles.map((title,index)=>[title,()=>{
    if(welcome.dialog.open)welcome.dialog.close();

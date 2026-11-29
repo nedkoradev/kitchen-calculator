@@ -117,7 +117,7 @@ export function renderPilotLibrary(panel, {folders, documents, selectedFolderId 
       control.disabled = key === 'move' && (item.type === 'project' || !canMoveToAnotherFolder) ||
         key === 'copy' && item.type === 'model' && !canMoveToAnotherFolder;
       if (key === 'move' && item.type === 'project')
-        control.title = 'Проектите остават в системната папка „Проекти“.';
+        control.title = t('Проектите остават в системната папка „Проекти“.');
       menu.append(control);
     }
     panel.append(menu);
@@ -138,7 +138,7 @@ export function renderPilotLibrary(panel, {folders, documents, selectedFolderId 
     const open = action(item.name, () => onChoose({item}), isProject ? 'room' : 'cabinet');
     open.classList.add('pilotLibraryTile');
     open.setAttribute('aria-label', label);
-    open.title = isProject ? 'Отвори проекта' : 'Добави модела към текущата сцена';
+    open.title = isProject ? t('Отвори проекта') : t('Добави модела към текущата сцена');
     if (typeof loadPreview === 'function') {
       void previewFor(item).then(markup => {
         if (!markup || !open.isConnected) return;
@@ -155,7 +155,7 @@ export function renderPilotLibrary(panel, {folders, documents, selectedFolderId 
     });
     more.className = 'pilotLibraryMore';
     more.setAttribute('aria-label', t('Действия за ') + item.name);
-    more.title = 'Действия за модела';
+    more.title = t('Действия за модела');
     if (!canChangeModel) more.hidden = true;
     wrap.append(open, more);
     wrap.addEventListener('contextmenu', event => {
@@ -192,7 +192,7 @@ export function renderPilotLibrary(panel, {folders, documents, selectedFolderId 
       const segments = [];
       for (let cursor = current; cursor; cursor = folderById.get(cursor.parentId)) segments.unshift(cursor);
       pathBar.append(node('strong', '', segments.map(folderName).join(' / ')));
-      if (current.parentId) pathBar.append(action('← Назад', () => switchFolder(current.parentId)));
+      if (current.parentId) pathBar.append(action(t('← Назад'), () => switchFolder(current.parentId)));
     } else pathBar.append(node('strong', '', t('Други')));
 
     subfolders.replaceChildren();
