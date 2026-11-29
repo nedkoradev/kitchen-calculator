@@ -88,13 +88,18 @@ export function mountWorkspaceEditor(editor, {store, drafts, profiles, initialSc
   let captureError = null;
   let pointerGesture = null;
 
-  function render(state) {
+  function renderStatus(state) {
     const workspace = state.workspace;
     const message = state.confirmation ? t('Незаписани промени') : (state.error ? t(state.error.message) : null) ??
       (state.gate !== 'ready' ? state.gate : workspace?.dirty ? t('Незаписани промени') : t('Готово'));
     status.textContent = [visualError ? t(visualError) : captureError ? t(captureError) : message, workspace?.document.name,
       workspace?.draftStatus === 'restored' ? t('Възстановена чернова') : '',
       workspace?.reconciledDocument ? t('Сверен запис') : ''].filter(Boolean).join(' · ');
+  }
+
+  function render(state) {
+    const workspace = state.workspace;
+    renderStatus(state);
     document.querySelector('main').inert = !state.canAct || !!visualError;
     retry.disabled = state.busy;
     if (select) select.disabled = state.busy;
@@ -1042,7 +1047,7 @@ export function mountWorkspaceEditor(editor, {store, drafts, profiles, initialSc
   });
   document.addEventListener('change', sceneChanged, true);
   editor.onChange(sceneChanged);
-  onLanguageChange(() => render(bridge.state));
+  onLanguageChange(() => renderStatus(bridge.state));
   void bridge.initialize(initialScope);
   return {bridge, flush, transportCatalog, ...(legacy ? {chooseWorkspaceBase, openLegacyLibrary} : {})};
 }

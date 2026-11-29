@@ -703,6 +703,7 @@ const path = require('node:path');
     assert.equal(inserted.id, beforeInsert.id);
     assert.equal(inserted.parts.length, beforeInsert.parts.length + model.parts.length);
     await backend.db.doc('workspace_v3/stage-pilot/documents/' + model.id).delete();
+    await page.evaluate(() => { window.languageTestPage = true; });
 
     await page.getByRole('button', {name: 'English', exact: true}).click();
     assert.equal(await page.evaluate(() => window.languageTestPage), true);
