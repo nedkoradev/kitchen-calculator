@@ -1,4 +1,4 @@
-import {t} from './i18n.mjs';
+import {onLanguageChange, t} from './i18n.mjs';
 import {createWorkspaceBridge} from '../workspace-ui/bridge.mjs';
 import {createWorkspaceController} from '../workspace-context/editor-controller.mjs';
 import {comparableJson} from '../workspace-context/insertion.mjs';
@@ -20,10 +20,10 @@ function folderLabel(folder, folders) {
 function dialog(heading, build, className) {
   const node = document.createElement('dialog');
   node.className = className ?? 'nedConfirmOverlay';
-  node.setAttribute('aria-label', heading);
+  node.setAttribute('aria-label', t(heading));
   const panel = className ? node : documentElement('div', 'nedConfirmPanel');
   const title = documentElement(className ? 'div' : 'h3', className ? 'dialogHead' : '');
-  title.textContent = heading;
+  title.textContent = t(heading);
   panel.append(title);
   const parentFocus = document.activeElement;
   return new Promise(resolve => {
@@ -67,7 +67,7 @@ export function mountWorkspaceEditor(editor, {store, drafts, profiles, initialSc
     select.value = initialScope.ownerUid;
     select.onchange = () => bridge.initialize(profiles.find(profile => profile.scope.ownerUid === select.value).scope);
   }
-  function report(failure) { status.textContent = failure.message; }
+  function report(failure) { status.textContent = t(failure.message); }
   const library = panels ? byId('navLibrary') : button(t('Обща библиотека'), () => { void openLibrary().catch(report); });
   if (panels) {
     panels.diagnostics.append(retry);
@@ -88,13 +88,18 @@ export function mountWorkspaceEditor(editor, {store, drafts, profiles, initialSc
   let captureError = null;
   let pointerGesture = null;
 
-  function render(state) {
+  function renderStatus(state) {
     const workspace = state.workspace;
-    const message = state.confirmation ? t('Незаписани промени') : state.error?.message ??
+    const message = state.confirmation ? t('Незаписани промени') : (state.error ? t(state.error.message) : null) ??
       (state.gate !== 'ready' ? state.gate : workspace?.dirty ? t('Незаписани промени') : t('Готово'));
-    status.textContent = [visualError ?? captureError ?? message, workspace?.document.name,
+    status.textContent = [visualError ? t(visualError) : captureError ? t(captureError) : message, workspace?.document.name,
       workspace?.draftStatus === 'restored' ? t('Възстановена чернова') : '',
       workspace?.reconciledDocument ? t('Сверен запис') : ''].filter(Boolean).join(' · ');
+  }
+
+  function render(state) {
+    const workspace = state.workspace;
+    renderStatus(state);
     document.querySelector('main').inert = !state.canAct || !!visualError;
     retry.disabled = state.busy;
     if (select) select.disabled = state.busy;
@@ -199,7 +204,7 @@ export function mountWorkspaceEditor(editor, {store, drafts, profiles, initialSc
             feedback.textContent = t('Папката е създадена.');
             destination.focus();
           } catch (error) {
-            feedback.textContent = error.message;
+            feedback.textContent = t(error.message);
           } finally {
             create.disabled = confirm.disabled = false;
           }
@@ -573,7 +578,7 @@ export function mountWorkspaceEditor(editor, {store, drafts, profiles, initialSc
               change: {action: 'create', name: 'Импорт от v2.95', parentId: null}}));
             refreshFolders(folders.find(item => item.name === 'Импорт от v2.95')?.id ?? '');
           } catch (error) {
-            feedback.textContent = error.message;
+            feedback.textContent = t(error.message);
             try {
               const latest = await store.list({scope});
               ({folders, revision} = latest);
@@ -767,7 +772,7 @@ export function mountWorkspaceEditor(editor, {store, drafts, profiles, initialSc
     const request = {scope, id: item.id, revision: item.revision, action};
     if (action === 'delete' && !await nedConfirmDelete('Да изтрия ли ' +
       (isProject ? 'проекта' : 'модела') + ' „' + item.name + '“ от библиотеката?')) return;
-    if (isProject && action === 'move') return 'Проектите могат да бъдат само в папка „Проекти“.';
+    if (isProject && action === 'move') return t('Проектите могат да бъдат само в папка „Проекти“.');
     if (!isProject && (action === 'move' || action === 'copy')) {
       request.folderId = await dialog(t('Целева папка'), (panel, done) => {
         for (const folder of folders.filter(folder => folder.id !== PROJECTS_FOLDER.id && folder.id !== item.folderId)) {
@@ -854,7 +859,7 @@ export function mountWorkspaceEditor(editor, {store, drafts, profiles, initialSc
               const control = button(label, () => done({documentChange: {item, action}, folderId: select.value}));
               if (action === 'move' && item.type === 'project') {
                 control.disabled = true;
-                control.title = 'Проектите остават в системната папка „Проекти“.';
+                control.title = t('Проектите остават в системната папка „Проекти“.');
               } else if (item.type === 'model' && (action === 'move' || action === 'copy')) {
                 control.disabled = !folders.some(folder => folder.id !== PROJECTS_FOLDER.id && folder.id !== item.folderId);
               }
@@ -897,8 +902,8 @@ export function mountWorkspaceEditor(editor, {store, drafts, profiles, initialSc
       if (!change.name) return;
     }
     if (change.action === 'move') {
-      change.parentId = await dialog('Нова родителска папка', (panel, done) => {
-        panel.append(button('Корен', () => done('')));
+      change.parentId = await dialog(t('Нова родителска папка'), (panel, done) => {
+        panel.append(button(t('Корен'), () => done('')));
         for (const folder of folders.filter(folder => folder.id !== PROJECTS_FOLDER.id && folder.id !== change.id)) {
           panel.append(button(folderLabel(folder, folders), () => done(folder.id)));
         }
@@ -906,7 +911,7 @@ export function mountWorkspaceEditor(editor, {store, drafts, profiles, initialSc
       if (change.parentId === null) return;
       change.parentId ||= null;
     }
-    if (change.action === 'delete' && !await nedConfirmDelete('Да изтрия ли празната папка?')) return;
+    if (change.action === 'delete' && !await nedConfirmDelete(t('Да изтрия ли празната папка?'))) return;
     if (!bridge.state.canAct || bridge.state.scope.ownerUid !== scope.ownerUid) return;
     await store.changeFolder({scope, change, revision});
     return openLibrary(change.action === 'delete' ? null : chosen.folderId ?? null);
@@ -932,6 +937,7 @@ export function mountWorkspaceEditor(editor, {store, drafts, profiles, initialSc
               void openLibrary(folderId).catch(report);
             });
             item.setAttribute('role', 'menuitem');
+            if (folderId && folderId !== PROJECTS_FOLDER.id) item.dataset.userLabel = '';
             items.append(item);
           };
           if (documents.some(item => item.type === 'model' && item.folderId === null)) add(t('Други'), '');
@@ -966,12 +972,12 @@ export function mountWorkspaceEditor(editor, {store, drafts, profiles, initialSc
       const heading = document.createElement('h3');
       heading.textContent = t('Папки в библиотеката');
       const description = document.createElement('p');
-      description.textContent = 'Управлявай папките или добави липсващите стандартни категории. Съществуващите папки и модели се запазват.';
-      const manage = button('Управление на папките', () => {
+      description.textContent = t('Управлявай папките или добави липсващите стандартни категории. Съществуващите папки и модели се запазват.');
+      const manage = button(t('Управление на папките'), () => {
         byId('settingsDialog').close();
         void openLibrary().catch(report);
       });
-      const restore = button('Добави стандартните папки', async () => {
+      const restore = button(t('Добави стандартните папки'), async () => {
         restore.disabled = true;
         try {
           const folders = await restoreStandardFolders();
@@ -1041,6 +1047,7 @@ export function mountWorkspaceEditor(editor, {store, drafts, profiles, initialSc
   });
   document.addEventListener('change', sceneChanged, true);
   editor.onChange(sceneChanged);
+  onLanguageChange(() => renderStatus(bridge.state));
   void bridge.initialize(initialScope);
   return {bridge, flush, transportCatalog, ...(legacy ? {chooseWorkspaceBase, openLegacyLibrary} : {})};
 }

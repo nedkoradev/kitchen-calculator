@@ -59,14 +59,6 @@ export async function startStagingAuth({authOrigin, pilot, materialsReady, activ
     }, true);
   }
   const language = installLanguageControl({
-    async beforeChange() {
-      if (!session) return auth.currentUser == null;
-      const captured = await session.flush();
-      const workspace = session.bridge.state.workspace;
-      if (captured && (!workspace?.dirty || ['saved', 'restored'].includes(workspace.draftStatus))) return true;
-      status.textContent = t('Запази работата си, преди да смениш езика.');
-      return false;
-    },
     report: message => { status.textContent = message; },
   });
   panel.append(language);
@@ -183,6 +175,7 @@ export async function startStagingAuth({authOrigin, pilot, materialsReady, activ
       const account = document.createElement('details');
       account.className = 'publicAccountMenu';
       const trigger = document.createElement('summary');
+      trigger.dataset.userLabel = '';
       trigger.textContent = user.email;
       trigger.title = user.email;
       account.append(trigger, logout);
@@ -221,6 +214,7 @@ export async function startStagingAuth({authOrigin, pilot, materialsReady, activ
           if (automatic && !bases.some(base => base.id !== scope.actorUid)) return;
           const base = await integration.chooseWorkspaceBase(bases, user.email);
           if (!base) return;
+          name.toggleAttribute('data-user-label', base.id !== scope.actorUid);
           name.textContent = base.name;
           name.title = base.name;
         } catch (error) {

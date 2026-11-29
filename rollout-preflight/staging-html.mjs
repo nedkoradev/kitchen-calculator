@@ -31,7 +31,7 @@ function buildPreview(source, {enabled, settings}) {
     throw new Error('Expected one v3 group-name visualization seam');
   }
   html = html.replace('<script type="module">',
-    '<script type="module">\nimport {v3GroupNameMap} from "./release-candidate/group-names.mjs";\nimport {localizeReport} from "./release-candidate/report-language.mjs";\nimport {preferredLanguage, t, translateMarkup} from "./release-candidate/i18n.mjs";\ntry { document.documentElement.lang = preferredLanguage(localStorage); } catch {}\ntranslateMarkup(document);');
+    '<script type="module">\nimport {v3GroupNameMap} from "./release-candidate/group-names.mjs";\nimport {localizeReport} from "./release-candidate/report-language.mjs";\nimport {onLanguageChange, preferredLanguage, t, translateMarkup} from "./release-candidate/i18n.mjs";\ntry { document.documentElement.lang = preferredLanguage(localStorage); } catch {}\ntranslateMarkup(document);');
   html = html.replace('names:Object.fromEntries(projectInstances)',
     'names:Object.fromEntries(document.body.dataset.stageAuth ? v3GroupNameMap(customParts,Object.fromEntries(projectInstances)) : Object.fromEntries(projectInstances))');
   // The v3 report uses the same cutLayout values as XLSX. Keep the legacy
@@ -56,13 +56,21 @@ function buildPreview(source, {enabled, settings}) {
   }
   html = html.replace(helpImport, "import {installHelp} from './release-candidate/help-ui.mjs';");
   html = html.replace(reportReady, reportReady + '\n localizeReport({context, root, cut, cost, note, utilizationLabel, unpriced});');
+  const attachDraftMenu = 'draftRecovery.attachMenu();';
+  if (html.split(attachDraftMenu).length !== 2) throw new Error('Expected one legacy draft menu seam');
+  html = html.replace(attachDraftMenu, '');
   const shellReady = 'dockedInspector=installInspector(';
   if (html.split(shellReady).length !== 2) throw new Error('Expected one workspace shell localisation seam');
   html = html.replace(shellReady, `translateMarkup(document.getElementById('shellMenus'));
-    document.getElementById('reportsMenu').addEventListener('toggle', () => {
+    const refreshReportMenu = () => {
       for (const [id, label] of [['navCut', 'Разкрой'], ['navCosts', 'Разходи']]) {
         $(id).textContent = t(label) + ' — ' + currentDocumentInfo().name;
       }
+    };
+    document.getElementById('reportsMenu').addEventListener('toggle', refreshReportMenu);
+    onLanguageChange(() => {
+      refreshReportMenu();
+      if ($('pilotReports')?.open && !$('projectResults').hidden && activeReport) projectRefresh(activeReport);
     });
   ` + shellReady);
   html = html.replace(loadMaterials, '\nconst stagingMaterialsReady = loadDefaultMaterials();');
