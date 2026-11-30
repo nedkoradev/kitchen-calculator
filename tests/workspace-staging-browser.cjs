@@ -404,29 +404,49 @@ const path = require('node:path');
     assert.match(await hardwareRow.innerText(), /27\.50 €/);
     assert.equal(await reports.locator('#projectCosts .costSection').filter({hasText: 'Обков'}).count(), 1);
     const transportButton = reports.getByRole('button', {name: 'Подреждане за транспорт', exact: true});
+    const workerReady = page.waitForEvent('worker');
     await transportButton.click();
-    await reports.locator('.transportCanvas canvas').waitFor();
+    const initialWorker = await workerReady;
+    assert.ok(initialWorker.url().endsWith('/release-candidate/transport-worker.mjs'));
+    const statusText = reports.locator('.transportSummary [role=status]');
+    await statusText.getByText(/Готово/).waitFor();
+    const transport3d = reports.locator('.transportCanvas canvas');
+    const transport2d = reports.getByRole('img', {name: 'Слоеве — поглед отгоре'});
+    await transport3d.waitFor();
+    await transport2d.locator('[data-part-label]').first().waitFor();
+    assert.match(await transport2d.locator('[data-part-label]').first().textContent(), /Д\d+-\d+/);
+    assert.ok(await reports.locator('.transportTable tbody tr').count() > 0);
+    const desktop3d = await transport3d.boundingBox();
+    const desktop2d = await transport2d.boundingBox();
+    assert.ok(desktop2d.x > desktop3d.x && Math.abs(desktop2d.y - desktop3d.y) <= 2);
+    await page.setViewportSize({width: 390, height: 820});
+    assert.ok((await transport2d.boundingBox()).y > (await transport3d.boundingBox()).y);
+    await page.setViewportSize({width: 1400, height: 900});
     await reports.getByRole('heading', {name: 'Тегло на текущия товар'}).waitFor();
-    assert.ok((await reports.locator('.transportSidebar').boundingBox()).width >= 300);
     assert.equal(await reports.getByLabel('Максимална височина (мм)').inputValue(), '800');
+    assert.equal(await reports.getByLabel('Минимална опора').inputValue(), '0.8');
+
+    const widthField = reports.getByLabel('Ширина на товарната площ (мм)');
     await reports.getByLabel('Разреши завъртане на 90°').uncheck();
     for (const [label, value] of [
       ['Ширина на товарната площ (мм)', testLoad[0]],
       ['Дължина на товарната площ (мм)', testLoad[1]],
       ['Максимална височина (мм)', testLoad[2]],
     ]) await reports.getByLabel(label).fill(String(value));
-    await reports.getByRole('button', {name: 'Подреди автоматично', exact: true}).click();
     const loadPicker = reports.getByRole('combobox', {name: 'Товар', exact: true});
-    await loadPicker.waitFor();
-    assert.ok(await loadPicker.locator('option').count() > 1, await loadPicker.innerText());
+    await page.waitForFunction(() => document.querySelector('.transportReport').textContent.includes('Готово') &&
+      document.querySelector('.transportReport > section select').options.length > 1);
     await loadPicker.selectOption('1');
-    await reports.getByRole('button', {name: 'Отгоре', exact: true}).click();
-    await reports.getByRole('button', {name: 'Етикети', exact: true}).click();
-    await reports.getByRole('button', {name: 'Размери', exact: true}).click();
-    assert.ok(await reports.locator('.transportCanvasLabels span').count());
-    await reports.getByLabel('Ширина на товарната площ (мм)').fill('1');
-    await reports.getByRole('button', {name: 'Подреди автоматично', exact: true}).click();
-    await reports.getByText('Извън товарните габарити', {exact: false}).first().waitFor();
+    await transport2d.locator('[data-part-label]').first().waitFor();
+    const improving = page.waitForEvent('worker');
+    await reports.getByRole('button', {name: 'Подобри подреждането', exact: true}).click();
+    await improving;
+    await widthField.fill('1');
+    await statusText.getByText(/Готово/).waitFor();
+    const outsideTable = reports.locator('.transportTable').last();
+    assert.equal(await loadPicker.locator('option').count(), 0);
+    assert.equal(await outsideTable.locator('tbody tr').count(), (await cutTable.locator('tbody tr td:nth-child(3)').allTextContents())
+      .reduce((sum, quantity) => sum + Number(quantity), 0));
     await reports.getByRole('button', {name: 'Разкрой', exact: true}).click();
     await reports.locator('#projectCutList tbody tr').first().waitFor();
 

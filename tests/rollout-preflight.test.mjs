@@ -9,82 +9,95 @@ import {protectCopy, verifyCopy, writeNewLocalFile} from '../rollout-preflight/a
 import {buildLocalPreview, sheetJsPath} from '../rollout-preflight/staging-html.mjs';
 import {createGoogleAccountChoiceProvider} from '../release-candidate/google-account-choice.mjs';
 
-import {placeLayer} from '../release-candidate/transport-layers.mjs';
-import {placeStack, planTransport, planTransportLoads, stackHeight, startStack, transferPanel, transportWeight} from '../release-candidate/transport-layout.mjs';
-
-test('transport supports layers and rotation and reports unplaced panels and missing weights', () => {
-  const panel = (id, w, d, kg = null) => ({id, w, d, thickness: 18, kg, group: 'cabinet'});
-  const parts = [panel('base', 700, 1200, 4), panel('upper', 1000, 600, 2),
-    panel('remaining', 450, 400), panel('oversize', 1600, 1500)];
-  const area = {w: 1200, d: 800, height: 36, rotate: true, byGroup: false};
-  const {stacks, remaining} = planTransport(parts, area);
-  assert.equal(stacks.length, 1);
-  assert.deepEqual(stacks[0].layers.map(({id, w, d}) => [id, w, d]), [
-    ['base', 1200, 700], ['upper', 1000, 600],
-  ]);
-  assert.deepEqual(remaining.map(part => part.id), ['oversize', 'remaining']);
-  assert.deepEqual(transportWeight(parts), {kg: 6, known: 2});
-  assert.equal(placeStack(stacks, stacks[0], 0, 100, area), true);
-  assert.equal(placeStack(stacks, stacks[0], 0, 101, area), false);
-  const before = structuredClone(stacks);
-  assert.equal(transferPanel(stacks, null, -1, stacks[0], 2, remaining[1], area), false);
-  assert.deepEqual(stacks, before);
-  assert.equal(transferPanel(stacks, stacks[0], 0, stacks[0], 2, stacks[0].layers[0], area), false);
-  assert.deepEqual(stacks, before);
-});
-
-test('extra loads pack all individually feasible parts and preserve oversize exceptions', () => {
-  const parts = [
-    {id: 'wider', w: 10, d: 7, thickness: 2},
-    {id: 'other', w: 7, d: 10, thickness: 2},
-    {id: 'oversize', w: 11, d: 11, thickness: 2},
-  ];
-  const area = {w: 10, d: 10, height: Infinity, rotate: false, byGroup: false};
-  const {loads, remaining} = planTransportLoads(parts, area);
-  assert.deepEqual(loads.map(load => load.stacks.flatMap(stack => stack.layers.map(layer => layer.id))),
-    [['wider'], ['other']]);
-  assert.deepEqual(remaining.map(part => part.id), ['oversize']);
-  assert.equal(startStack(loads[0].stacks, null, -1, parts[1], 0, 0, area), null);
-  const stacks = loads[1].stacks;
-  const previous = stacks[0];
-  assert.ok(startStack(stacks, previous, 0, previous.layers[0], 2, 0, area));
-  assert.equal(stacks.length, 1);
-  assert.equal(stacks[0].x, 2);
-});
-
-test('transport picks a denser layout and reapplies a changed height cap', () => {
-  const parts = [[7, 4], [3, 3], [2, 3], [4, 8], [8, 3], [8, 6], [4, 4], [2, 8]]
-    .map(([w, d], id) => ({id, w, d, thickness: 2}));
-  const area = {w: 10, d: 8, height: 8, rotate: true, byGroup: false};
-  assert.ok(planTransport(parts, area).remaining.length > 0);
-  const dense = planTransportLoads(parts, area);
-  assert.equal(dense.loads.length, 1);
-  assert.equal(dense.remaining.length, 0);
-  const lower = planTransportLoads(parts, {...area, height: 2});
-  assert.ok(lower.loads.length > dense.loads.length);
-  for (const [plan, maxHeight] of [[dense, 8], [lower, 2]]) {
-    const stacks = plan.loads.flatMap(load => load.stacks);
-    assert.ok(stacks.every(stack => stackHeight(stack) <= maxHeight));
-    assert.deepEqual(stacks.flatMap(stack => stack.layers.map(part => part.id)).sort(),
-      parts.map(part => part.id));
-  }
-});
-
-test('transport fits adjacent panels on a shared level and rejects incomplete support', () => {
-  const area = {w: 10, d: 10, height: 4, rotate: false, byGroup: false};
-  const part = (id, w, d) => ({id, w, d, thickness: 2});
-  const {loads} = planTransportLoads([part('base', 10, 10), part('left', 10, 5), part('right', 10, 5)], area);
-  assert.equal(loads.length, 1);
-  const [stack] = loads[0].stacks;
-  assert.equal(stackHeight(stack), 4);
-  assert.deepEqual(stack.layers.map(({y, z}) => [y, z]), [[0, 0], [2, 0], [2, 5]]);
-  const left = {...part('a', 10, 5), x: 0, y: 0, z: 0};
-  const right = {...part('b', 10, 5), x: 0, y: 0, z: 5};
-  assert.equal(placeLayer([left, right], part('above', 10, 10), area).y, 2);
-  assert.equal(placeLayer([left, {...right, d: 4}], part('above', 10, 10), area), null);
-});
+import {betterPlan, mergeLoads, solveTransport, supportRatio} from '../release-candidate/transport-lab.mjs';
+import {labPanels} from './fixtures/transport-lab-v016.mjs';
 
 const repositoryFile = path => readFile(new URL('../' + path, import.meta.url), 'utf8');
+
+const transportArea = {w: 1200, d: 800, h: 800, support: .8, rotate: true};
+
+function assertArrangement(result, panels, area) {
+  const placed = result.bins.flat();
+  const source = new Map(panels.map(panel => [panel.id, panel]));
+  assert.deepEqual([...placed, ...result.bad].map(panel => panel.id).sort(), [...source.keys()].sort());
+  const overlap = (a, b, axis, size) => Math.max(0,
+    Math.min(a[axis] + a[size], b[axis] + b[size]) - Math.max(a[axis], b[axis]));
+  for (const load of result.bins) {
+    for (const panel of load) {
+      const original = source.get(panel.id);
+      assert.equal(panel.label, original.label);
+      assert.equal(panel.h, original.h);
+      assert.ok(panel.w === original.a && panel.d === original.b ||
+        area.rotate && panel.w === original.b && panel.d === original.a);
+      assert.ok(panel.x >= 0 && panel.y >= 0 && panel.z >= 0 &&
+        panel.x + panel.w <= area.w && panel.y + panel.d <= area.d && panel.z + panel.h <= area.h);
+      for (const other of load) {
+        if (other === panel) continue;
+        assert.equal(overlap(panel, other, 'x', 'w') * overlap(panel, other, 'y', 'd') * overlap(panel, other, 'z', 'h'), 0);
+      }
+      if (panel.z > 0) {
+        const supporting = load.filter(other => other.z + other.h === panel.z);
+        const surface = supporting.reduce((sum, other) => sum + overlap(panel, other, 'x', 'w') * overlap(panel, other, 'y', 'd'), 0);
+        assert.ok(surface >= panel.w * panel.d * area.support);
+        assert.ok(supporting.some(other => panel.x + panel.w / 2 >= other.x &&
+          panel.x + panel.w / 2 <= other.x + other.w &&
+          panel.y + panel.d / 2 >= other.y && panel.y + panel.d / 2 <= other.y + other.d));
+      }
+    }
+  }
+}
+
+test('Transport Lab v0.16 sample keeps 66 allowable panels in one intensive load', (test) => {
+  const start = performance.now();
+  const fast = solveTransport(labPanels, transportArea);
+  const fastMs = performance.now() - start;
+  const deepStart = performance.now();
+  const deep = solveTransport(labPanels, transportArea, true);
+  test.diagnostic('Transport Lab sample: fast ' + fastMs.toFixed(0) +
+    ' ms, intensive ' + (performance.now() - deepStart).toFixed(0) + ' ms');
+  assertArrangement(fast, labPanels, transportArea);
+  assertArrangement(deep, labPanels, transportArea);
+  assert.equal(deep.bins.length, 1);
+  assert.equal(deep.bins[0].length, 66);
+  assert.equal(deep.bad.length, 7);
+  assert.ok(deep.height <= 621);
+  assert.ok(!betterPlan(fast, deep));
+});
+
+test('transport keeps different thicknesses, reacts to volume and accounts for empty projects', () => {
+  const panels = [{id: 'p1', label: 'Д1-1', a: 800, b: 1200, h: 18},
+    {id: 'p2', label: 'Д1-2', a: 1200, b: 800, h: 3},
+    {id: 'p3', label: 'Д2-1', a: 1500, b: 800, h: 38}];
+  const low = {...transportArea, h: 18};
+  const high = {...transportArea, h: 21, support: 1};
+  const short = solveTransport(panels, low);
+  const tall = solveTransport(panels, high);
+  assert.equal(short.bins.length, 2);
+  assert.equal(tall.bins.length, 1);
+  assert.equal(tall.height, 21);
+  assert.deepEqual(tall.bad.map(panel => panel.id), ['p3']);
+  assertArrangement(short, panels, low);
+  assertArrangement(tall, panels, high);
+  assert.deepEqual(solveTransport(panels, {...high, rotate: false}).bad.map(panel => panel.id), ['p1', 'p3']);
+  assert.deepEqual(solveTransport([], high, true), {bins: [], bad: [], height: 0});
+});
+
+test('transport enforces the selected support ratio and the geometric centre', () => {
+  const supports = [{x: 0, y: 0, w: 80, d: 100}];
+  assert.equal(supportRatio(0, 0, 100, 100, 18, supports), .8);
+  assert.ok(supportRatio(0, 0, 100, 100, 18, supports) < .9);
+  const centreGap = [{x: 0, y: 0, w: 45, d: 100}, {x: 55, y: 0, w: 45, d: 100}];
+  assert.equal(supportRatio(0, 0, 100, 100, 18, centreGap), 0);
+});
+
+test('merging loads preserves every panel and supports smaller charges at a new height', () => {
+  const panels = [{id: 'p1', a: 1200, b: 800, h: 18}, {id: 'p2', a: 1100, b: 790, h: 38}];
+  const separate = {bins: panels.map(panel => [{...panel, x: 0, y: 0, z: 0, w: panel.a, d: panel.b}]), bad: []};
+  const result = mergeLoads(separate, transportArea);
+  assert.equal(result.bins.length, 1);
+  assert.equal(result.height, 56);
+  assertArrangement(result, panels, transportArea);
+});
 
 test('v3 Google popup requests account choice on every explicit login', async () => {
   const constructed = [];
