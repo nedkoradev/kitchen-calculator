@@ -158,6 +158,8 @@ export const english = Object.freeze({
   'Нова база': 'New library',
   'Запази базата': 'Save library',
   'Запази в базата': 'Save to library',
+  'Презареди базата': 'Reload library',
+  'Базата е заредена отново.': 'Library reloaded.',
   'Записване в базата…': 'Saving to library…',
   'Промените са успешно записани в базата.': 'Changes saved to the library.',
   'Записът не е потвърден. Опитай отново.': 'Save not confirmed. Try again.',
