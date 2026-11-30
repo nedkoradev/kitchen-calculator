@@ -210,6 +210,8 @@ const path = require('node:path');
           status: rect('integration-status').toJSON(), header: document.querySelector('header').getBoundingClientRect().toJSON(),
           main: document.querySelector('main').getBoundingClientRect().toJSON(), viewportHeight: innerHeight,
           outline: rect('outlinePanel').toJSON(), inspector: rect('inspectorPanel').toJSON(), menus: rect('shellMenus').toJSON(),
+          tools: [...document.querySelectorAll('#shellTools button')].filter(button => button.getClientRects().length &&
+            getComputedStyle(button).visibility === 'visible').map(button => button.getBoundingClientRect().toJSON()),
           scrollWidth: document.documentElement.scrollWidth};
       });
       if (width > 900) {
@@ -219,6 +221,11 @@ const path = require('node:path');
         assert.ok(Math.abs(geometry.toolbar.top - geometry.view.top) <= 6);
         assert.ok(geometry.dimensions.top > geometry.undo.top);
         assert.ok(Math.abs(geometry.undo.left - geometry.dimensions.left) <= 2);
+        for (const button of geometry.tools) {
+          assert.ok(Math.abs(button.left - geometry.undo.left) <= 2, 'Every desktop tool shares the same column');
+          assert.equal(button.width, 28);
+          assert.equal(button.height, 28);
+        }
         assert.equal(geometry.inspector.width, width > 1100 ? 187 : 167);
         assert.ok(Math.abs(geometry.main.top - geometry.menus.bottom) <= 2);
       } else {
@@ -495,10 +502,14 @@ const path = require('node:path');
     const loadDimensions = reports.locator('.transportCanvas .transportDimensionOverlay');
     await loadDimensions.locator('[data-dimension="free-height"]').waitFor();
     assert.match(await loadDimensions.locator('[data-dimension="height-limit"]').textContent(), /^800 мм$/);
-    assert.match(await loadDimensions.locator('[data-dimension="used-height"]').textContent(), /мм \(товар\)/);
-    assert.match(await loadDimensions.locator('[data-dimension="free-height"]').textContent(), /мм \(свободна\)/);
-    assert.ok(await loadDimensions.locator('line[marker-start][marker-end]').count() >= 4);
+    assert.match(await loadDimensions.locator('[data-dimension="used-height"]').textContent(), /мм · товар/);
+    assert.match(await loadDimensions.locator('[data-dimension="free-height"]').textContent(), /мм · свободна/);
+    assert.ok(await loadDimensions.locator('line[marker-start][marker-end]').count() >= 3);
     assert.equal(await reports.locator('.transportDimensions').count(), 0);
+    const heights = await loadDimensions.locator('[data-dimension$="height"], [data-dimension="height-limit"]')
+      .evaluateAll(labels => labels.map(label => Number(label.getAttribute('y'))).sort((a, b) => a - b));
+    assert.equal(heights.length, 3);
+    assert.ok(heights[1] - heights[0] >= 16 && heights[2] - heights[1] >= 16);
     const widthArrow = loadDimensions.locator('[data-dimension="width"]');
     const originalX = await widthArrow.getAttribute('x');
     await transport3d.scrollIntoViewIfNeeded();

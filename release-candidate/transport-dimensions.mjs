@@ -96,9 +96,32 @@ export function createTransportDimensions(host, project) {
     const bottom = project(hx, 0, hz);
     const top = project(hx, area.h, hz);
     const split = project(hx, sizes.height, hz);
-    dimension(bottom, top, {x: 21, y: 0}, mm(area.h), 'size', 'side', 'height-limit');
-    dimension(bottom, split, {x: 8, y: 0}, mm(sizes.height) + ' (' + t('товар') + ')', 'size', 'side', 'used-height');
-    dimension(split, top, {x: 8, y: 0}, mm(area.h - sizes.height) + ' (' + t('свободна') + ')', 'free', 'side', 'free-height');
+    const rulerX = Math.min(width - 114, Math.max(bottom.x, top.x, split.x) + 10);
+    const segments = [
+      {kind: 'free-height', from: top, to: split, value: area.h - sizes.height, color: 'free', caption: t('свободна')},
+      {kind: 'used-height', from: split, to: bottom, value: sizes.height, color: 'size', caption: t('товар')},
+    ];
+    const labelX = rulerX + 7;
+    for (const point of [top, split, bottom]) line(point, {x: rulerX, y: point.y}, 'size');
+    const heightLabels = [{kind: 'height-limit', y: top.y - 7, text: mm(area.h), color: 'size'}];
+    for (const segment of segments) {
+      const from = {x: rulerX, y: segment.from.y};
+      const to = {x: rulerX, y: segment.to.y};
+      if (Math.abs(from.y - to.y) >= 3) line(from, to, segment.color, true);
+      heightLabels.push({kind: segment.kind, y: (from.y + to.y) / 2 + 4,
+        text: mm(segment.value) + ' · ' + segment.caption, color: segment.color});
+    }
+    heightLabels.sort((a, b) => a.y - b.y);
+    let nextY = 13;
+    for (const [index, mark] of heightLabels.entries()) {
+      const y = Math.min(height - 5 - (heightLabels.length - 1 - index) * 16, Math.max(nextY, mark.y));
+      nextY = y + 16;
+      const label = element('text', {'data-dimension': mark.kind, x: labelX, y,
+        fill: mark.color === 'free' ? '#287822' : '#173f73'});
+      label.textContent = mark.text;
+      labels.append(label);
+    }
+
   }
 
   return {setLoad, draw};

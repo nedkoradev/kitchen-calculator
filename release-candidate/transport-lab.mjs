@@ -31,7 +31,7 @@ const startingScores = [
   p => p.h,
 ];
 
-function layeredSearch(good, {w: W, d: D, h: H, support: S, rotate}, attempts, wide, {priority = new Set(), start = 0, target = null, prefix = [], foundation = false} = {}) {
+function layeredSearch(good, {w: W, d: D, h: H, support: S, rotate}, attempts, wide, {priority = new Set(), start = 0, target = null, prefix = [], foundation = false, spread = false} = {}) {
   let best = null;
   let seed = 91;
   function rnd() {
@@ -87,7 +87,7 @@ function layeredSearch(good, {w: W, d: D, h: H, support: S, rotate}, attempts, w
               const priorityBonus = (z === 0 || foundation) && priority.has(q.id)
                 ? W * D * 10 / (foundation ? 1 + z : 1) : 0;
               const aspectBonus = t % 3 === 1 ? Math.max(w, d) * 100 : 0;
-              const boundaryFactor = foundation && z === 0 ? 350 : wide ? (t % 4) * 35 : 0;
+              const boundaryFactor = spread ? (z === 0 ? 400 : 40) : foundation && z === 0 ? 350 : wide ? (t % 4) * 35 : 0;
               const supportFactor = wide ? (t % 4) * 0.2 : 0;
               const peers = wide && t % 3 === 2 ? bin.filter(r => r.z + r.h === z + q.h) : [];
               // No origin or support can exceed this score for this orientation.
@@ -339,6 +339,7 @@ export function solveTransport(panels, area, deep = false, previous = null) {
     }
   }
   if (deep && (best.bins.length > 1 || previous)) best = improveExpandedVolume(good, area, best, previous);
+  if (deep) best = spreadLowLayers(good, area, best);
   return {...best, bad};
 }
 
@@ -464,6 +465,38 @@ function improveExpandedVolume(good, area, initial, previous) {
     const floorPriority = new Set([...priority, ...best.bins.at(-1).map(panel => panel.id)]);
     consider(layeredSearch(good, limits, 8, true, {priority, foundation: true, target}), limits);
     consider(layeredSearch(good, limits, 6, true, {priority: floorPriority, target}), limits);
+  }
+  return best;
+}
+
+function spreadLowLayers(good, area, initial) {
+  let best = initial;
+  const {bins} = initial;
+  const tallest = Math.max(...bins.flat().map(panel => panel.z + panel.h));
+  const volume = good.reduce((sum, panel) => sum + panel.a * panel.b * panel.h, 0);
+  const lowerBound = Math.max(Math.ceil(volume / (area.w * area.d * bins.length)),
+    Math.max(...good.map(panel => panel.h)));
+  function consider(limits, prefix, attempts, target = null) {
+    const trial = layeredSearch(good, limits, attempts, true, {prefix, spread: true, target});
+    const compacted = compact(mergeLoads(trial, limits), limits);
+    if (betterPlan(compacted, best)) best = compacted;
+  }
+
+  // Keep just the foundation and rebuild every upper layer under a lower cap.
+  // The extra search stops once the known load count fits below that cap.
+  const lowCap = Math.max(lowerBound, Math.floor(tallest * .95));
+  if (lowCap < tallest) {
+    const floor = bins[0].filter(panel => panel.z + panel.h <= lowCap / 8);
+    consider({...area, h: lowCap}, floor, 80, bins.length);
+  }
+  const caps = new Set([.9, .8, .7].map(fraction => Math.max(lowerBound, Math.floor(tallest * fraction))));
+  for (const h of caps) {
+    if (h >= tallest) continue;
+    const limits = {...area, h};
+    const keep = bins[0].filter(panel => panel.z + panel.h <= h * .35);
+    for (const prefix of keep.length ? [[], keep] : [[]]) {
+      consider(limits, prefix, 6);
+    }
   }
   return best;
 }

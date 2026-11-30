@@ -123,6 +123,7 @@ test('intensive volume expansion repacks the Salex project at five widths', (tes
     assert.equal(result.bins.flat().length, expected);
     if (w === 1200) {
       assert.equal(result.bins.length, 1);
+      assert.ok(heights[0] <= 567, 'The rebuilt lower layers reduce load height from 675 mm');
       previous = {area, bins: result.bins};
     }
     if (w === 1600) {
