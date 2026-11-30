@@ -69,15 +69,52 @@ body[data-stage-auth="locked"] > #staging-auth [hidden] { display: none !importa
 body[data-stage-auth="active"] #staging-auth { padding: 0; font-size: 11px; line-height: 1.1; }
 body[data-stage-auth="active"] #staging-auth [role="status"]::before { content: "● "; color: #86efac; }
 body[data-stage-auth="active"] #shellModes:has(> button[hidden]):not(:has(> button:not([hidden]))) { display: none; }
-body[data-stage-auth="active"] #integration-status {
-  flex: none;
-  min-width: 0;
+/* Compact live document status: no separate row below the workspace. */
+body[data-stage-auth="active"] header #integration-status {
+  flex: 0 0 18px;
+  width: 18px;
+  height: 18px;
+  min-width: 18px;
   margin: 0;
-  padding: 3px 8px;
+  padding: 0;
+  font-size: 0;
+  line-height: 1;
+  cursor: help;
+  text-align: center;
+  color: #b6c8dc;
+}
+body[data-stage-auth="active"] header #integration-status::before {
+  content: "…";
+  display: inline-flex;
+  width: 18px;
+  height: 18px;
+  align-items: center;
+  justify-content: center;
+  font-size: 14px;
+  font-weight: 700;
+}
+body[data-stage-auth="active"] header #integration-status[data-state="ready"]::before { content: "✓"; color: #86efac; }
+body[data-stage-auth="active"] header #integration-status[data-state="warning"]::before { content: "●"; color: #ffd27b; }
+body[data-stage-auth="active"] header #integration-status[data-state="error"]::before { content: "!"; color: #ffb4b4; }
+body[data-stage-auth="active"] header #integration-status:focus-visible { outline: 2px solid #a9d2ff; outline-offset: 2px; }
+body[data-stage-auth="active"] header #integration-status:is(:hover, :focus)::after {
+  content: attr(title);
+  position: fixed;
+  top: 48px;
+  left: 8px;
+  max-width: min(360px, calc(100vw - 32px));
+  padding: 8px 10px;
+  background: #23384e;
+  color: #fff;
+  border: 1px solid #bbc8d8;
+  border-radius: 5px;
   font-size: 12px;
-  background: #f1f4f8;
-  color: #19334e;
+  line-height: 1.4;
+  text-align: left;
+  white-space: normal;
   overflow-wrap: anywhere;
+  z-index: 100;
+  pointer-events: none;
 }
 
 body.ned-shell dialog.pilotWindow {
