@@ -5,39 +5,39 @@ import {photoOrientation} from '../photo-orientation.mjs';
 import {installMaterialPhotoEditor} from '../material-photo-editor.mjs';
 
 const sections = [
-  {key: 'pdcMaterials', title: t('ПДЧ материали'), fields: [
-    ['name', t('Материал')], ['fullW', t('Ширина на цял лист (мм)'), 'number'],
-    ['fullH', t('Височина на цял лист (мм)'), 'number'], ['halfW', t('Ширина на половин лист (мм)'), 'number'],
-    ['halfH', t('Височина на половин лист (мм)'), 'number'], ['fullPrice', t('Цена цял лист (€)'), 'number'],
-    ['halfPrice', t('Цена половин лист (€)'), 'number'], ['color', t('Цвят')],
-    ['url', t('Връзка към доставчик')], ['textureUrl', t('Текстура (URL)')],
-    ['textureWidthMm', t('Ширина на текстурата (мм)'), 'number'],
-    ['textureHeightMm', t('Височина на текстурата (мм)'), 'number'],
-    ['grainRequired', t('Посока на фладера е важна'), 'checkbox']]},
-  {key: 'backMaterials', title: t('Гръб HDF'), fields: [
-    ['name', t('Материал')], ['thick', t('Дебелина (мм)'), 'number'],
-    ['fullW', t('Ширина на цял лист (мм)'), 'number'], ['fullH', t('Височина на цял лист (мм)'), 'number'],
-    ['halfW', t('Ширина на половин лист (мм)'), 'number'], ['halfH', t('Височина на половин лист (мм)'), 'number'],
-    ['fullPrice', t('Цена цял лист (€)'), 'number'], ['halfPrice', t('Цена половин лист (€)'), 'number'],
-    ['color', t('Цвят')], ['url', t('Връзка към доставчик')], ['textureUrl', t('Текстура (URL)')],
-    ['textureWidthMm', t('Ширина на текстурата (мм)'), 'number'],
-    ['textureHeightMm', t('Височина на текстурата (мм)'), 'number'],
-    ['grainRequired', t('Посока на фладера е важна'), 'checkbox']]},
-  {key: 'worktops', title: t('Плотове'), fields: [
-    ['name', t('Материал')], ['fullW', t('Дължина на цял плот (мм)'), 'number'],
-    ['depth', t('Дълбочина (мм)'), 'number'], ['halfW', t('Дължина на половин плот (мм)'), 'number'],
-    ['quarterW', t('Дължина на 1/4 плот (мм)'), 'number'], ['fullPrice', t('Цена цял плот (€)'), 'number'],
-    ['halfPrice', t('Цена половин плот (€)'), 'number'], ['quarterPrice', t('Цена 1/4 плот (€)'), 'number'],
-    ['color', t('Цвят')], ['url', t('Връзка към доставчик')], ['textureUrl', t('Текстура (URL)')],
-    ['textureWidthMm', t('Ширина на текстурата (мм)'), 'number'],
-    ['textureHeightMm', t('Височина на текстурата (мм)'), 'number'],
-    ['grainRequired', t('Посока на фладера е важна'), 'checkbox']]},
-  {key: 'edgeMaterials', title: t('Кантове'), fields: [
-    ['name', t('Материал')], ['price', t('Цена за метър (€)'), 'number'],
-    ['color', t('Цвят')], ['url', t('Връзка към доставчик')], ['textureUrl', t('Текстура (URL)')],
-    ['textureWidthMm', t('Ширина на текстурата (мм)'), 'number'],
-    ['textureHeightMm', t('Височина на текстурата (мм)'), 'number'],
-    ['grainRequired', t('Посока на фладера е важна'), 'checkbox']]},
+  {key: 'pdcMaterials', title: 'ПДЧ материали', fields: [
+    ['name', 'Материал'], ['fullW', 'Ширина на цял лист (мм)', 'number'],
+    ['fullH', 'Височина на цял лист (мм)', 'number'], ['halfW', 'Ширина на половин лист (мм)', 'number'],
+    ['halfH', 'Височина на половин лист (мм)', 'number'], ['fullPrice', 'Цена цял лист (€)', 'number'],
+    ['halfPrice', 'Цена половин лист (€)', 'number'], ['color', 'Цвят'],
+    ['url', 'Връзка към доставчик'], ['textureUrl', 'Текстура (URL)'],
+    ['textureWidthMm', 'Ширина на текстурата (мм)', 'number'],
+    ['textureHeightMm', 'Височина на текстурата (мм)', 'number'],
+    ['grainRequired', 'Посока на фладера е важна', 'checkbox']]},
+  {key: 'backMaterials', title: 'Гръб HDF', fields: [
+    ['name', 'Материал'], ['thick', 'Дебелина (мм)', 'number'],
+    ['fullW', 'Ширина на цял лист (мм)', 'number'], ['fullH', 'Височина на цял лист (мм)', 'number'],
+    ['halfW', 'Ширина на половин лист (мм)', 'number'], ['halfH', 'Височина на половин лист (мм)', 'number'],
+    ['fullPrice', 'Цена цял лист (€)', 'number'], ['halfPrice', 'Цена половин лист (€)', 'number'],
+    ['color', 'Цвят'], ['url', 'Връзка към доставчик'], ['textureUrl', 'Текстура (URL)'],
+    ['textureWidthMm', 'Ширина на текстурата (мм)', 'number'],
+    ['textureHeightMm', 'Височина на текстурата (мм)', 'number'],
+    ['grainRequired', 'Посока на фладера е важна', 'checkbox']]},
+  {key: 'worktops', title: 'Плотове', fields: [
+    ['name', 'Материал'], ['fullW', 'Дължина на цял плот (мм)', 'number'],
+    ['depth', 'Дълбочина (мм)', 'number'], ['halfW', 'Дължина на половин плот (мм)', 'number'],
+    ['quarterW', 'Дължина на 1/4 плот (мм)', 'number'], ['fullPrice', 'Цена цял плот (€)', 'number'],
+    ['halfPrice', 'Цена половин плот (€)', 'number'], ['quarterPrice', 'Цена 1/4 плот (€)', 'number'],
+    ['color', 'Цвят'], ['url', 'Връзка към доставчик'], ['textureUrl', 'Текстура (URL)'],
+    ['textureWidthMm', 'Ширина на текстурата (мм)', 'number'],
+    ['textureHeightMm', 'Височина на текстурата (мм)', 'number'],
+    ['grainRequired', 'Посока на фладера е важна', 'checkbox']]},
+  {key: 'edgeMaterials', title: 'Кантове', fields: [
+    ['name', 'Материал'], ['price', 'Цена за метър (€)', 'number'],
+    ['color', 'Цвят'], ['url', 'Връзка към доставчик'], ['textureUrl', 'Текстура (URL)'],
+    ['textureWidthMm', 'Ширина на текстурата (мм)', 'number'],
+    ['textureHeightMm', 'Височина на текстурата (мм)', 'number'],
+    ['grainRequired', 'Посока на фладера е важна', 'checkbox']]},
 ];
 const catalogKeys = [...sections.map(section => section.key), 'servicePrices'];
 function cloneCatalog(value) {
@@ -103,10 +103,11 @@ export function createPilotMaterialEditor(container, onDirty = () => {}) {
       () => appearance.querySelector('#materialPhotoUpload')?.click()));
     const inputs = new Map();
     const weightFields = section.key === 'edgeMaterials' ? [] : [
-      ['weightKgM2', t('Тегло (кг/м²)'), 'number'],
+      ['weightKgM2', 'Тегло (кг/м²)', 'number'],
     ];
     const fields = [...section.fields, ...weightFields];
-    for (const [key, label, kind] of fields) {
+    for (const [key, sourceLabel, kind] of fields) {
+      const label = t(sourceLabel);
       if (key === 'textureUrl') continue; // The shared photo chooser owns this field.
       const row = element('label', 'pilotMaterialEditorField');
       row.append(element('span', '', label));
@@ -204,7 +205,7 @@ export function createPilotMaterialEditor(container, onDirty = () => {}) {
       'Редактираш избраната материална база. Материалите на вече записаните проекти не се променят. Използвай „Запази базата“ за запис в облака.'));
     for (const section of sections) {
       const block = element('section', 'pilotMaterialPreviewSection');
-      block.append(element('h3', '', section.title));
+      block.append(element('h3', '', t(section.title)));
       const scroll = element('div', 'pilotMaterialTableScroll');
       const table = element('table', 'pilotMaterialPreviewTable');
       const headers = table.createTHead().insertRow();
