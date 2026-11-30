@@ -220,10 +220,12 @@ export function installPilotPanels({renderMaterials, renderReport, transportCont
   materials.content.append(baseBar);
   materials.content.append(extra);
   let materialControlApi = null;
+  let reloadBaseButton = null;
 
   function setBaseStatus(message, isError = false) {
     baseStatus.textContent = message;
     baseStatus.classList.toggle('pilotError', isError);
+    if (reloadBaseButton) reloadBaseButton.hidden = !isError || message !== t('Базата е променена в друг прозорец. Откажи редакцията и зареди базата отново.');
     baseStatus.classList.toggle('pilotSuccess', !isError && message === t('Промените са успешно записани в базата.'));
   }
   function setBaseOptions(result = {}) {
@@ -361,7 +363,18 @@ export function installPilotPanels({renderMaterials, renderReport, transportCont
         remove.disabled = false;
       }
     });
-    baseActions.append(create, save, rename, remove);
+    reloadBaseButton = textAction(t('Презареди базата'), 'open', async () => {
+      if (savingBase || baseEditor.isPending() || !baseEditor.id) return;
+      if (baseEditor.isDirty() && !await nedConfirmAction('Има незаписани промени в материалната база. Да ги отхвърля ли?')) return;
+      setBaseBusy(true);
+      try {
+        const base = await api.activate(baseEditor.id, true, true);
+        setBaseStatus(t('Базата е заредена отново.'));
+      } catch (error) { setBaseStatus(error.message, true); reloadBaseButton.hidden = false; }
+      finally { setBaseBusy(false); }
+    });
+    reloadBaseButton.hidden = true;
+    baseActions.append(create, save, rename, remove, reloadBaseButton);
     baseSelect.onchange = async () => {
       if (savingBase || baseEditor.isPending()) { baseSelect.value = baseEditor.id; return; }
       const requested = baseSelect.value;
