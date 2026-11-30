@@ -198,7 +198,7 @@ const path = require('node:path');
       'The authenticated v3 tool shell must become visible');
 
     // Desktop uses one vertical toolbar; narrow screens retain horizontal touch targets.
-    for (const width of [1400, 1000, 900, 390, 320]) {
+    for (const width of [1400, 1000, 900, 768, 390, 320]) {
       await page.setViewportSize({width, height: 820});
       await page.waitForFunction(desktop => document.body.classList.contains('v3VerticalToolbar') === desktop, width > 900);
       assert.equal(await page.locator('#shellTools > #shellBottomTools .historyTools #undoStep').count(), 1);
@@ -209,7 +209,7 @@ const path = require('node:path');
           undo: rect('undoStep').toJSON(), dimensions: rect('nedDimensionsToggle').toJSON(),
           status: rect('integration-status').toJSON(), header: document.querySelector('header').getBoundingClientRect().toJSON(),
           main: document.querySelector('main').getBoundingClientRect().toJSON(), viewportHeight: innerHeight,
-          outline: rect('outlinePanel').toJSON(), inspector: rect('inspectorPanel').toJSON(), menus: rect('shellMenus').toJSON(),
+          structure: rect('structureToggle').toJSON(), inspector: rect('inspectorPanel').toJSON(), menus: rect('shellMenus').toJSON(),
           tools: [...document.querySelectorAll('#shellTools button')].filter(button => button.getClientRects().length &&
             getComputedStyle(button).visibility === 'visible').map(button => button.getBoundingClientRect().toJSON()),
           scrollWidth: document.documentElement.scrollWidth};
@@ -217,7 +217,9 @@ const path = require('node:path');
       if (width > 900) {
         assert.equal(await page.locator('main > #shellTools').count(), 1);
         assert.equal(geometry.toolbar.width, 40);
-        assert.ok(geometry.toolbar.right <= geometry.outline.left + 1);
+        assert.ok(geometry.view.left >= geometry.toolbar.right && geometry.view.left - geometry.toolbar.right <= 8);
+        assert.ok(geometry.inspector.left >= geometry.view.right && geometry.inspector.left - geometry.view.right <= 9);
+        assert.ok(geometry.structure.top < geometry.undo.top);
         assert.ok(Math.abs(geometry.toolbar.top - geometry.view.top) <= 6);
         assert.ok(geometry.dimensions.top > geometry.undo.top);
         assert.ok(Math.abs(geometry.undo.left - geometry.dimensions.left) <= 2);
@@ -233,6 +235,15 @@ const path = require('node:path');
         assert.ok(geometry.toolbar.bottom <= geometry.view.top + 1);
         assert.ok(Math.abs(geometry.undo.top - geometry.dimensions.top) <= 2);
       }
+      assert.equal(await page.locator('#projectStructure').isVisible(), false);
+      const toggle = page.locator(width > 900 ? '#structureToggle' : '#mobileOutlineToggle');
+      await toggle.click();
+      assert.equal(await page.locator('#projectStructure:modal').count(), 0);
+      const floating = await page.locator('#projectStructure').boundingBox();
+      assert.ok(floating.x >= 0 && floating.x + floating.width <= width);
+      assert.ok(floating.y >= 0 && floating.y + floating.height <= geometry.viewportHeight);
+      assert.deepEqual(await page.locator('#view').evaluate(node => node.getBoundingClientRect().toJSON()), geometry.view);
+      await page.locator('#projectStructure .nedDialogClose').click();
       assert.equal(geometry.undo.width, width > 900 ? 28 : 44);
       assert.equal(geometry.dimensions.width, width > 900 ? 28 : 44);
       assert.ok(geometry.status.top >= geometry.header.top && geometry.status.bottom <= geometry.header.bottom + 1);
@@ -331,8 +342,80 @@ const path = require('node:path');
     await draftDocument(1);
     await page.keyboard.press('Control+Shift+z');
     assert.deepEqual(await draftDocument(14), combined);
+    const outline = page.getByRole('dialog', {name: 'Структура', exact: true});
+    await page.locator('#structureToggle').click();
+    await outline.getByRole('button', {name: 'Детайли', exact: true}).click();
+    const outlineRows = outline.locator('[data-part-key]');
+    assert.equal(await outlineRows.count(), 14);
+    assert.deepEqual((await outlineRows.allTextContents()).map(text => text.split(' · ')[0]),
+      ['Д1-1', ...Array.from({length: 13}, (_, index) => 'Д2-' + (index + 1))]);
+    const search = outline.getByRole('searchbox');
+    const tenth = outlineRows.filter({hasText: /^Д2-10 · /});
+    await search.fill('Д2-10');
+    assert.equal(await outlineRows.count(), 1);
+    await tenth.click();
+    assert.equal(await tenth.getAttribute('aria-pressed'), 'true');
+    assert.match(await page.locator('#inspectorTitle').textContent(), /Д2-10/);
+    const name = (await tenth.textContent()).split(' · ')[1];
+    await search.fill(name);
+    assert.ok(await tenth.isVisible());
+    await search.fill('');
+    await page.getByRole('button', {name: 'English', exact: true}).click();
+    const englishOutline = page.getByRole('dialog', {name: 'Outline', exact: true});
+    await englishOutline.getByRole('searchbox', {name: 'Search by label or name'}).waitFor();
+    assert.equal((await englishOutline.locator("[data-part-key]").filter({hasText: /^Д2-10 · /}).textContent()).split(' · ')[1], name);
+    await page.getByRole('button', {name: 'Български', exact: true}).click();
+    await search.fill('Д2-10');
+    await page.locator('#nedPartNamesToggle').click();
+    await page.locator('[data-part-anchor]').first().waitFor({state: 'attached'});
+    const pick = await page.evaluate(currentKey => {
+      const canvas = document.querySelector('#view canvas');
+      for (const anchor of document.querySelectorAll('[data-part-anchor]')) {
+        const key = anchor.dataset.partAnchor;
+        if (key === currentKey) continue;
+        const rect = anchor.getBoundingClientRect();
+        const x = rect.x + rect.width / 2;
+        const y = rect.y + rect.height / 2;
+        if (document.elementFromPoint(x, y) === canvas) return {x, y, key};
+      }
+    }, await tenth.getAttribute('data-part-key'));
+    assert.ok(pick, 'The canvas still receives pointer input outside the outline');
+    await page.keyboard.down('Control');
+    try { await page.mouse.click(pick.x, pick.y); }
+    finally { await page.keyboard.up('Control'); }
+    assert.equal(await search.inputValue(), '');
+    const selectedRow = outlineRows.and(outline.locator('[aria-pressed=true]'));
+    assert.equal(await selectedRow.getAttribute('data-part-key'), pick.key);
+    const rowRect = await selectedRow.boundingBox();
+    const listRect = await outline.locator('.pilotWindowBody').boundingBox();
+    assert.ok(rowRect.y >= listRect.y && rowRect.y + rowRect.height <= listRect.y + listRect.height + 1);
+    await page.locator('#nedPartNamesToggle').click();
+    await outline.getByRole('button', {name: 'Групи', exact: true}).click();
+    const outlineBefore = await outline.boundingBox();
+    const outlineHead = await outline.locator('.dialogHead').boundingBox();
+    await page.mouse.move(outlineHead.x + 25, outlineHead.y + outlineHead.height / 2);
+    await page.mouse.down();
+    await page.mouse.move(outlineHead.x + 75, outlineHead.y + outlineHead.height / 2 + 25);
+    await page.mouse.up();
+    const outlineMoved = await outline.boundingBox();
+    assert.ok(outlineMoved.x >= outlineBefore.x + 48 && outlineMoved.y >= outlineBefore.y + 23);
+    const outlineResize = await outline.locator('[data-edge=se]').boundingBox();
+    await page.mouse.move(outlineResize.x + outlineResize.width / 2, outlineResize.y + outlineResize.height / 2);
+    await page.mouse.down();
+    await page.mouse.move(outlineResize.x + outlineResize.width / 2 + 30, outlineResize.y + outlineResize.height / 2 + 20);
+    await page.mouse.up();
+    const outlineResized = await outline.boundingBox();
+    assert.ok(outlineResized.width >= outlineMoved.width + 28 && outlineResized.height >= outlineMoved.height + 18);
+    await outline.locator('.nedDialogClose').click();
+    await page.locator('#structureToggle').click();
+    assert.deepEqual(await outline.boundingBox(), outlineResized);
+    assert.deepEqual(await page.evaluate(() => JSON.parse(localStorage.getItem('nediq.v3.structure.placement'))),
+      {left: outlineResized.x, top: outlineResized.y, width: outlineResized.width, height: outlineResized.height});
+    assert.deepEqual(await draftDocument(14), combined, 'Outline interactions do not modify document data');
+
     // Reattach the selection after replaying the cabinet creation.
     await page.locator('#groupList').getByText('Долен шкаф', {exact: false}).first().click();
+    await outline.locator('.nedDialogClose').click();
 
     // Group locks apply to the outer cabinet without changing individual panel locks.
     const width = page.locator('#partW');
