@@ -10,8 +10,8 @@ const textSources = new WeakMap();
 const attributeSources = new WeakMap();
 
 export function preferredLanguage(storage) {
-  try { return storage.getItem(key) === 'en' ? 'en' : 'bg'; }
-  catch { return 'bg'; }
+  try { return storage.getItem(key) === 'bg' ? 'bg' : 'en'; }
+  catch { return 'en'; }
 }
 
 export function translate(text, language) {
