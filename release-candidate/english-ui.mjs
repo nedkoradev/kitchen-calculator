@@ -217,6 +217,7 @@ export const english = Object.freeze({
   'Кратко ръководство за начало': 'Quick start guide',
   'Показвай при стартиране': 'Show at startup',
   'Започни работа': 'Get started',
+  'Да започваме': 'Let’s get started',
   'Подробни инструкции в меню „Помощ“.': 'See the Help menu for detailed instructions.',
   'Работна база': 'Workspace',
   'Проектиране': 'Design',
