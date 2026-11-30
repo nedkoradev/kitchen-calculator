@@ -216,6 +216,8 @@ export const english = Object.freeze({
   'Добре дошли в NED-IQ': 'Welcome to NED-IQ',
   'Кратко ръководство за начало': 'Quick start guide',
   'Показвай при стартиране': 'Show at startup',
+  'История, изгледи и размери': 'History, views and dimensions',
+  'Изгледи и размери': 'Views and dimensions',
   'Започни работа': 'Get started',
   'Да започваме': 'Let’s get started',
   'Подробни инструкции в меню „Помощ“.': 'See the Help menu for detailed instructions.',

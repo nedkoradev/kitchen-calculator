@@ -171,6 +171,7 @@ const path = require('node:path');
     const fileItems = await fileMenu.getByRole('menuitem').allTextContents();
     assert.deepEqual(fileItems.slice(0,4), ['New project', 'Open project…', 'Save project', 'Save project as…']);
     assert.deepEqual(fileItems.slice(4), ['Print…', 'Export PDF…', 'Export JPEG']);
+    assert.equal(await fileMenu.locator('#draftRestore, #draftDownload, #draftImport').count(), 0);
     await fileMenu.getByRole('menuitem', {name: 'Save project as…', exact: true}).click();
     const saveDialogEn = page.getByRole('dialog', {name: 'Name and folder'});
     await saveDialogEn.getByLabel('Document name').waitFor();
@@ -195,6 +196,30 @@ const path = require('node:path');
     await page.locator('#reportsMenu summary').click();
     assert.equal(await page.locator('#shellTools').isVisible(), true,
       'The authenticated v3 tool shell must become visible');
+
+    // One real toolbar above the viewport, with desktop compact and touch sizes.
+    for (const width of [1400, 900, 390, 320]) {
+      await page.setViewportSize({width, height: 820});
+      assert.equal(await page.locator('#shellTools > #shellBottomTools .historyTools #undoStep').count(), 1);
+      assert.equal(await page.locator('#shellTools #viewControlsDock').count(), 1);
+      const geometry = await page.evaluate(() => {
+        const rect = id => document.getElementById(id).getBoundingClientRect();
+        return {toolbar: rect('shellTools').toJSON(), view: rect('view').toJSON(),
+          undo: rect('undoStep').toJSON(), dimensions: rect('nedDimensionsToggle').toJSON(),
+          status: rect('integration-status').toJSON(), scrollWidth: document.documentElement.scrollWidth};
+      });
+      assert.ok(geometry.toolbar.bottom <= geometry.view.top + 1);
+      assert.ok(Math.abs(geometry.undo.top - geometry.dimensions.top) <= 2);
+      assert.equal(geometry.undo.width, width > 900 ? 32 : 44);
+      assert.equal(geometry.dimensions.width, width > 900 ? 32 : 44);
+      assert.ok(geometry.status.top >= geometry.view.bottom - 1);
+      assert.ok(geometry.scrollWidth <= width);
+      await page.locator('#nedDimensionsToggle').scrollIntoViewIfNeeded();
+      const last = await page.locator('#nedDimensionsToggle').boundingBox();
+      assert.ok(last.x >= -1 && last.x + last.width <= width + 1);
+    }
+    await page.setViewportSize({width: 390, height: 820});
+    await page.locator('#shellTools').evaluate(node => { node.scrollLeft = 0; });
 
     // Exercise the public dropdown layout with the actual authenticated shell.
     await panel.evaluate(node => {

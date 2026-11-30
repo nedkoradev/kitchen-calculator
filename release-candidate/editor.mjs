@@ -71,7 +71,7 @@ export function mountWorkspaceEditor(editor, {store, drafts, profiles, initialSc
   const library = panels ? byId('navLibrary') : button(t('Обща библиотека'), () => { void openLibrary().catch(report); });
   if (panels) {
     panels.diagnostics.append(retry);
-    byId('shellBottomTools').after(status);
+    document.querySelector('main').after(status);
   } else {
     const controls = documentElement('nav', 'toolIcons');
     controls.setAttribute('aria-label', 'Интеграция NED-IQ');
