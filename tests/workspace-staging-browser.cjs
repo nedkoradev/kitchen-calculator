@@ -232,6 +232,13 @@ const path = require('node:path');
     assert.ok(operations.every(operation => ['pending', 'list', 'materialBases', 'materialBaseRead', 'readModel', 'readProject'].includes(operation)),
       'Object creation must commit locally before any Firestore write');
 
+    await page.keyboard.press('Control+z');
+    await draftDocument(1);
+    await page.keyboard.press('Control+Shift+z');
+    assert.deepEqual(await draftDocument(14), combined);
+    // Reattach the selection after replaying the cabinet creation.
+    await page.locator('#groupList').getByText('Долен шкаф', {exact: false}).first().click();
+
     // Group locks apply to the outer cabinet without changing individual panel locks.
     const width = page.locator('#partW');
     const initialWidth = await width.inputValue();
@@ -489,9 +496,17 @@ const path = require('node:path');
     await touch.detach();
     await page.setViewportSize({width: 1400, height: 900});
     await assertScene();
+    const waitForGroupCharge = cents => page.waitForFunction(expected => {
+      const key = 'nedIQ.workspace.test.v1:' + JSON.stringify(['stage-pilot', 'stage-pilot']);
+      const draft = JSON.parse(localStorage.getItem(key));
+      if (!draft) return false;
+      const part = JSON.parse(draft.text).document.parts[1]?.part;
+      return part && (part.groupProperties?.find(Boolean)?.extraCost?.cents ?? null) === expected;
+    }, cents);
     await page.keyboard.press('Control+z');
-    await draftDocument(1);
+    await waitForGroupCharge(null);
     await page.keyboard.press('Control+Shift+z');
+    await waitForGroupCharge(2750);
     assert.deepEqual(await draftDocument(14), combined);
 
     const savedName = 'Обекти от пилота';
