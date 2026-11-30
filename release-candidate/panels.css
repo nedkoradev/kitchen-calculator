@@ -826,3 +826,7 @@ body.ned-shell #shellTools > #shellBottomTools button:disabled { opacity: .45 !i
     padding: 2px !important;
   }
 }
+
+.pilotMaterialBaseStatus.pilotSuccess { color: #17634b; font-weight: 600; }
+.pilotMaterialSaveStatus { color: #50637a; margin: 4px 0; }
+.pilotMaterialSaveStatus.pilotError { color: #8b2f40; font-weight: 600; }
