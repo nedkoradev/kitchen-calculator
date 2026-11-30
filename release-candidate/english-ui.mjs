@@ -489,4 +489,13 @@ export const english = Object.freeze({
   'Обков': 'Hardware',
   'Уреди': 'Appliances',
   'Цена (€)': 'Price (€)',
+  'Етикети на детайлите': 'Panel labels',
+  'Показване или скриване на етикетите на детайлите': 'Show or hide panel labels',
+  'Полупрозрачност 50%': '50% transparency',
+  'Покажи/скрий размерите': 'Show or hide dimensions',
+  'Изглед наляво и надясно': 'Pan view left and right',
+  'Изглед нагоре и надолу': 'Pan view up and down',
+  'Преместване на изгледа': 'Pan view',
+  'Центрирай изгледа': 'Centre view',
+  'Изгледи и етикети': 'Views and labels',
 });

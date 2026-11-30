@@ -430,8 +430,13 @@ export function installPilotPanels({renderMaterials, renderReport, transportCont
     openSharing();
   };
   else sharingControl?.remove();
+  const transportMenuItem = action(t('Подреждане за транспорт'), null);
+  transportMenuItem.id = 'navTransport';
+  transportMenuItem.setAttribute('role', 'menuitem');
+  byId('reportsMenu').querySelector('.documentMenuItems').append(transportMenuItem);
   const commands = new Map([
     ['navMaterials', showMaterials], ['navCut', () => showReport('cut')], ['navCosts', () => showReport('costs')],
+    ['navTransport', () => showReport('transport')],
     ['tabProjectCut', () => showReport('cut')], ['tabProjectCosts', () => showReport('costs')],
     ['nedSpaceOpen', space.show], ['nedPhotosOpen', photos.show],
     ['foldersOpen', () => byId('navLibrary').click()],

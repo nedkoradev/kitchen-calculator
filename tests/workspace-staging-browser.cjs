@@ -135,6 +135,20 @@ const path = require('node:path');
     await page.waitForFunction(() => !document.querySelector('main').inert);
     assert.equal(await page.locator('#fileMenu summary').textContent(), 'File');
     assert.equal(await page.locator('#libraryMenu summary').textContent(), 'Library');
+    const viewMenu = page.locator('#viewMenu');
+    await viewMenu.locator('summary').click();
+    await viewMenu.getByText('Panel labels', {exact: true}).waitFor();
+    await viewMenu.getByText('50% transparency', {exact: true}).waitFor();
+    await viewMenu.locator('summary').click();
+    for (const [id, title] of [
+      ['viewPanX', 'Pan view left and right'],
+      ['viewPanY', 'Pan view up and down'],
+      ['nedSemitransparencyToggle', '50% transparency'],
+      ['nedDimensionsToggle', 'Show or hide dimensions'],
+    ]) {
+      assert.equal(await page.locator('#' + id).getAttribute('title'), title);
+      assert.equal(await page.locator('#' + id).getAttribute('aria-label'), title);
+    }
     assert.equal(await page.evaluate(() => window.languageTestPage), true);
     const fileMenu = page.locator('#fileMenu');
     await fileMenu.getByText('File', {exact: true}).click();
@@ -160,6 +174,10 @@ const path = require('node:path');
     assert.equal(await fileMenu.getByRole('menuitem').count(), 7);
     assert.equal(await fileMenu.locator('#draftRestore, #draftDownload, #draftImport').count(), 0);
     await fileMenu.getByText('Файл', {exact: true}).click();
+    assert.equal(await page.locator('#viewPanX').getAttribute('title'), 'Изглед наляво и надясно');
+    await page.locator('#reportsMenu summary').click();
+    await page.getByRole('menuitem', {name: 'Подреждане за транспорт', exact: true}).waitFor();
+    await page.locator('#reportsMenu summary').click();
     assert.equal(await page.locator('#shellTools').isVisible(), true,
       'The authenticated v3 tool shell must become visible');
 
@@ -774,7 +792,9 @@ const path = require('node:path');
     assert.ok(englishRows.length > 1);
     await englishReports.getByRole('button', {name: 'Costs', exact: true}).click();
     await englishReports.getByText('GRAND TOTAL', {exact: true}).waitFor();
-    await englishReports.getByRole('button', {name: 'Transport layout', exact: true}).click();
+    await englishReports.getByRole('button', {name: 'Close window'}).click();
+    await page.locator('#reportsMenu summary').click();
+    await page.getByRole('menuitem', {name: 'Transport layout', exact: true}).click();
     await englishReports.getByLabel('Maximum height (mm)').waitFor();
     await englishReports.getByRole('heading', {name: 'Current load weight'}).waitFor();
     await englishReports.getByRole('button', {name: 'Close window'}).click();

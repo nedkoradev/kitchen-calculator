@@ -87,8 +87,8 @@ function updateBoundMarkup() {
 
 const workspaceRegions = [
   '#documentMenus', '#editMenu', '#viewMenu', '#toolsMenu', '#shellSettings',
-  '#libraryMenu > summary', '#reportsMenu > summary', '#helpMenu > summary',
-  '#shellTools', '#shellBottomTools', '#documentOverview dt', '#outlineHeading',
+  '#libraryMenu > summary', '#reportsMenu > summary', '#navTransport', '#helpMenu > summary',
+  '#shellTools', '#shellBottomTools', '#viewPanControls', '#documentOverview dt', '#outlineHeading',
   '#mobileWorkspaceBar', '#inspectorTitle', '#staging-auth',
   '#settingsDialog', '#settingsDialog .settingsSections p', '#pilotReports > .dialogHead', '#pilotReports > .pilotWindowBody > nav',
   '#pilotMaterials > .dialogHead', '#pilotLibrary > .dialogHead',
