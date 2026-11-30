@@ -1,4 +1,6 @@
 import {identifier} from '../document-format/model.mjs';
+import {createHash} from 'node:crypto';
+import {comparableJson} from '../workspace-context/insertion.mjs';
 
 export const MATERIAL_PREFERENCES_ID = '_app_preferences';
 export const materialBaseOperations = new Set([
@@ -36,6 +38,8 @@ function catalogData(data) {
   return catalog;
 }
 
+const catalogToken = data => createHash('sha256').update(comparableJson(catalogData(data))).digest('hex');
+
 export async function handleMaterialBaseOperation({db, tx, operation, request = {}, uid,
   newId = () => crypto.randomUUID()}) {
   const ownerUid = identifier(uid);
@@ -59,7 +63,7 @@ export async function handleMaterialBaseOperation({db, tx, operation, request = 
     if (id === MATERIAL_PREFERENCES_ID) throw fail('invalid-material-base', 'Invalid material base');
     const snap = await tx.get(materials.doc(id));
     if (!snap.exists) throw fail('not-found', 'Material base not found');
-    return {id, name: snap.data().name || id, data: snap.data()};
+    return {id, name: snap.data().name || id, data: snap.data(), catalogToken: catalogToken(snap.data())};
   }
 
   if (operation === 'materialBaseSave') {
@@ -75,7 +79,17 @@ export async function handleMaterialBaseOperation({db, tx, operation, request = 
       id = identifier(request.id);
       if (id === MATERIAL_PREFERENCES_ID) throw fail('invalid-material-base', 'Invalid material base');
       const ref = materials.doc(id);
-      if (!(await tx.get(ref)).exists) throw fail('not-found', 'Material base not found');
+      const current = await tx.get(ref);
+      if (!current.exists) throw fail('not-found', 'Material base not found');
+      if (request.expectedCatalogToken !== undefined) {
+        const actual = catalogToken(current.data());
+        const currentName = current.data().name || id;
+        // A retry after a lost response must not overwrite subsequent edits.
+        if (currentName === name && actual === catalogToken(data)) return {id, name, data, catalogToken: actual};
+        if (actual !== request.expectedCatalogToken || currentName !== name) {
+          throw fail('material-base-conflict', 'Material library changed. Reopen it before editing.');
+        }
+      }
       if (duplicate && duplicate.id !== id) {
         throw fail('material-base-name-conflict', 'A material base with this name already exists');
       }
@@ -89,7 +103,7 @@ export async function handleMaterialBaseOperation({db, tx, operation, request = 
     }
 
     await tx.set(materials.doc(id), {...data, name, updatedAt: Date.now()});
-    return {id, name, data};
+    return {id, name, data, catalogToken: catalogToken(data)};
   }
 
   if (operation === 'materialBaseRename') {
