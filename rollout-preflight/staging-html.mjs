@@ -34,6 +34,9 @@ function buildPreview(source, {enabled, settings}) {
     '<script type="module">\nimport {costCategories, discardGroupProperties, extraCostRows, itemProperties, rotateGroupLocks, writeGroupProperties} from "./release-candidate/item-properties.mjs";\nimport {installExtraCostFields} from "./release-candidate/extra-cost-ui.mjs";\nimport {v3GroupNameMap} from "./release-candidate/group-names.mjs";\nimport {localizeReport} from "./release-candidate/report-language.mjs";\nimport {onLanguageChange, preferredLanguage, t, translateMarkup} from "./release-candidate/i18n.mjs";\ntry { document.documentElement.lang = preferredLanguage(localStorage); } catch {}\ntranslateMarkup(document);');
   html = html.replace('names:Object.fromEntries(projectInstances)',
     'names:Object.fromEntries(document.body.dataset.stageAuth ? v3GroupNameMap(customParts,Object.fromEntries(projectInstances)) : Object.fromEntries(projectInstances))');
+  const treeState = 'labels:Object.fromEntries([...partLabelIndex(customParts)]';
+  if (html.split(treeState).length !== 2) throw new Error('Expected one v3 part name seam');
+  html = html.replace(treeState, 'partNames:labels,' + treeState);
   // The v3 report uses the same cutLayout values as XLSX. Keep the legacy
   // renderer's combined column on the static v2 site.
   const cutColumns = [
@@ -108,6 +111,9 @@ function buildPreview(source, {enabled, settings}) {
   const attachDraftMenu = 'draftRecovery.attachMenu();';
   if (html.split(attachDraftMenu).length !== 2) throw new Error('Expected one legacy draft menu seam');
   html = html.replace(attachDraftMenu, '');
+  const treeImport = "import {installDocumentTree} from './document-tree.mjs';";
+  if (html.split(treeImport).length !== 2) throw new Error('Expected one project structure seam');
+  html = html.replace(treeImport, "import {installProjectStructure as installDocumentTree} from './release-candidate/project-structure.mjs';");
   const toolbarReady = 'installResponsiveWorkspace({openProperties,getSelection:()=>!!customParts.find(p=>p.key===selected)});';
   if (html.split(toolbarReady).length !== 2) throw new Error('Expected one v3 toolbar layout seam');
   html = html.replace(toolbarReady, toolbarReady + `
@@ -126,6 +132,7 @@ function buildPreview(source, {enabled, settings}) {
     }
     verticalToolsQuery.addEventListener('change', layoutV3Toolbar);
     layoutV3Toolbar();
+    window.dispatchEvent(new Event('nediq-structure-ready'));
   `);
   const shellReady = 'dockedInspector=installInspector(';
   if (html.split(shellReady).length !== 2) throw new Error('Expected one workspace shell localisation seam');

@@ -868,13 +868,11 @@ body.ned-shell #shellTools > #shellBottomTools button:disabled { opacity: .45 !i
 .pilotMaterialSaveStatus { color: #50637a; margin: 4px 0; }
 .pilotMaterialSaveStatus.pilotError { color: #8b2f40; font-weight: 600; }
 
-/* v3.0.50: reclaim the horizontal tool row on desktop. Keep the existing
-   DOM buttons, event handlers, group panel and mobile/touch layout. */
+/* The desktop toolbar and inspector flank the scene. */
 @media (min-width: 901px) and (pointer: fine) {
   html body.ned-shell.v3VerticalToolbar > main:not(.catalogMode) {
     --v3-inspector-width: 187px;
-    --v3-outline-width: 280px;
-    grid-template-columns: 40px var(--v3-outline-width) minmax(0, 1fr) var(--v3-inspector-width) !important;
+    grid-template-columns: 40px minmax(0, 1fr) var(--v3-inspector-width) !important;
     grid-template-rows: minmax(0, 1fr) !important;
   }
   html body.ned-shell.v3VerticalToolbar > main:not(.catalogMode) > #shellTools {
@@ -899,9 +897,8 @@ body.ned-shell #shellTools > #shellBottomTools button:disabled { opacity: .45 !i
     scrollbar-width: thin;
   }
   html body.ned-shell.v3VerticalToolbar > main.catalogMode > #shellTools { display: none !important; }
-  html body.ned-shell.v3VerticalToolbar > main:not(.catalogMode) > #outlinePanel { grid-column: 2; grid-row: 1; min-height: 0 !important; }
-  html body.ned-shell.v3VerticalToolbar > main:not(.catalogMode) > .stage { grid-column: 3; grid-row: 1; }
-  html body.ned-shell.v3VerticalToolbar > main:not(.catalogMode) > #inspectorPanel { grid-column: 4; grid-row: 1; min-height: 0; overflow-x: auto; }
+  html body.ned-shell.v3VerticalToolbar > main:not(.catalogMode) > .stage { grid-column: 2; grid-row: 1; }
+  html body.ned-shell.v3VerticalToolbar > main:not(.catalogMode) > #inspectorPanel { grid-column: 3; grid-row: 1; min-height: 0; overflow-x: auto; }
   html body.ned-shell.v3VerticalToolbar #shellTools :is(#toolsPanel,#projectTools,.toolIcons,.rotateTools,.historyTools,#shellBottomTools,#viewControlsDock) {
     flex-direction: column !important;
     align-items: center !important;
@@ -927,7 +924,7 @@ body.ned-shell #shellTools > #shellBottomTools button:disabled { opacity: .45 !i
     border-top: 1px solid var(--nd-border) !important;
     padding: 4px 0 0 !important;
   }
-  html body.ned-shell.v3VerticalToolbar #shellTools :is(#toolsPanel,#projectTools,#shellBottomTools) button:not([hidden]) {
+  html body.ned-shell.v3VerticalToolbar #shellTools :is(#structureToggle, :is(#toolsPanel,#projectTools,#shellBottomTools) button):not([hidden]) {
     box-sizing: border-box;
     flex: none !important;
     width: 28px !important;
@@ -938,7 +935,7 @@ body.ned-shell #shellTools > #shellBottomTools button:disabled { opacity: .45 !i
     max-height: 28px !important;
     padding: 3px !important;
   }
-  html body.ned-shell.v3VerticalToolbar #shellTools :is(#toolsPanel,#projectTools,#shellBottomTools) button :is(svg.actionSvg,img.nedPictureIcon) {
+  html body.ned-shell.v3VerticalToolbar #shellTools :is(#structureToggle, :is(#toolsPanel,#projectTools,#shellBottomTools) button) :is(svg.actionSvg,img.nedPictureIcon) {
     width: 16px !important;
     min-width: 16px !important;
     max-width: 16px !important;
@@ -958,6 +955,52 @@ body.ned-shell #shellTools > #shellBottomTools button:disabled { opacity: .45 !i
 @media (min-width: 901px) and (max-width: 1100px) and (pointer: fine) {
   html body.ned-shell.v3VerticalToolbar > main:not(.catalogMode) {
     --v3-inspector-width: 167px;
-    --v3-outline-width: 230px;
   }
+}
+
+body.ned-shell #structureToggle {
+  flex: none;
+  width: 44px;
+  height: 44px;
+}
+@media (max-width: 900px) {
+  body.ned-shell #structureToggle { display: none; }
+}
+@media (min-width: 901px) and (pointer: coarse) {
+  html body.ned-shell > main:not(.catalogMode):has(> #projectStructure) {
+    grid-template-columns: minmax(0, 1fr) 280px !important;
+  }
+}
+@media (min-width: 901px) and (max-width: 1000px) and (pointer: coarse) {
+  html body.ned-shell > main:not(.catalogMode):has(> #projectStructure) {
+    grid-template-columns: minmax(0, 1fr) 230px !important;
+  }
+}
+body.ned-shell dialog#projectStructure {
+  z-index: 20;
+  box-shadow: 0 8px 28px #19334e33;
+}
+#projectStructure .dialogHead { touch-action: none; }
+#projectStructure .pilotWindowBody { padding: 8px; }
+#projectStructure #groupList { padding: 0; }
+#projectStructure .structureModes { display: flex; gap: 6px; margin-bottom: 8px; }
+#projectStructure .structureModes button { flex: 1; }
+#projectStructure .structureModes [aria-pressed="true"] {
+  background: #c7e1ff;
+  border-color: #91bff4;
+}
+#projectStructure .structureParts input {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  width: 100%;
+}
+#projectStructure .structureParts li { scroll-margin-top: 48px; }
+@media (pointer: coarse), (max-width: 900px) {
+  #projectStructure :is(.structureModes button, .structureParts input, .treeItem) { min-height: 44px; }
+}
+
+/* The legacy renderer reads these hidden controls by id. */
+html body.ned-shell > main:has(> #projectStructure) > #outlinePanel {
+  display: none !important;
 }

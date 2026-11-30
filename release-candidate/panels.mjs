@@ -32,7 +32,7 @@ function action(label, icon, click) {
   return button;
 }
 
-function fitWindow(dialog, title) {
+export function fitWindow(dialog, title, {floating, initial, changed} = {}) {
   const head = dialog.querySelector(':scope > .dialogHead') ?? element('div', 'dialogHead');
   if (!head.parentNode) {
     const heading = document.createElement('strong');
@@ -55,21 +55,26 @@ function fitWindow(dialog, title) {
   const maximize = action('Разгъни прозореца', 'room', toggle);
   controls.append(maximize);
   close.after(controls);
-  let saved;
+  let saved = initial;
   let expanded = false;
   let restoreFocus;
 
-  function compact() { return viewport().width < 620; }
+  function compact() { return !floating && viewport().width < 620; }
   function apply(rect) {
-    dialog.style.removeProperty('--dialog-x');
-    dialog.style.removeProperty('--dialog-y');
-    for (const [key, value] of Object.entries(rect)) dialog.style.setProperty('--pilot-' + key, value + 'px');
+    const x = Number.parseFloat(dialog.style.getPropertyValue('--dialog-x')) || 0;
+    const y = Number.parseFloat(dialog.style.getPropertyValue('--dialog-y')) || 0;
+    if (!floating) {
+      dialog.style.removeProperty('--dialog-x');
+      dialog.style.removeProperty('--dialog-y');
+    }
+    const position = floating ? {...rect, left: rect.left - x, top: rect.top - y} : rect;
+    for (const [key, value] of Object.entries(position)) dialog.style.setProperty('--pilot-' + key, value + 'px');
   }
   function layout() {
     const area = viewport();
     const width = Math.round(area.width * 0.8);
     const height = Math.round(area.height * 0.8);
-    apply(compact() || expanded ? area : limit(saved ?? {
+    apply(compact() || expanded ? area : limit(saved ?? floating?.() ?? {
       width, height, left: area.left + (area.width - width) / 2, top: area.top + (area.height - height) / 2,
     }, area));
     dialog.dataset.full = String(compact() || expanded);
@@ -78,7 +83,10 @@ function fitWindow(dialog, title) {
     maximize.setAttribute('aria-pressed', String(expanded));
   }
   function remember() {
-    if (dialog.open && !compact() && !expanded) saved = dialog.getBoundingClientRect().toJSON();
+    if (dialog.open && !compact() && !expanded) {
+      saved = dialog.getBoundingClientRect().toJSON();
+      changed?.(saved);
+    }
   }
   function toggle() {
     remember();
@@ -100,11 +108,16 @@ function fitWindow(dialog, title) {
     else { rect.left += x; rect.top += y; }
     saved = limit(rect, viewport());
     apply(saved);
+    changed?.(saved);
   });
   head.addEventListener('pointerdown', event => {
     if ((compact() || expanded) && !event.target.closest('button')) event.stopImmediatePropagation();
   }, true);
-  for (const event of ['pointerup', 'pointercancel', 'lostpointercapture']) head.addEventListener(event, remember);
+  for (const event of ['pointerup', 'pointercancel', 'lostpointercapture']) {
+    head.addEventListener(event, e => {
+      if (!floating || !e.target.closest('button')) remember();
+    });
+  }
   for (const direction of edges) {
     const handle = element('span', 'pilotResize');
     handle.dataset.edge = direction;
@@ -129,7 +142,7 @@ function fitWindow(dialog, title) {
       }, area);
       apply(saved);
     };
-    handle.onlostpointercapture = () => { start = undefined; };
+    handle.onlostpointercapture = () => { if (start && saved) changed?.(saved); start = undefined; };
     dialog.append(handle);
   }
   const resize = () => { if (dialog.open) layout(); };
@@ -149,7 +162,8 @@ function fitWindow(dialog, title) {
   if (!dialog.isConnected) document.body.append(dialog);
   return {dialog, content, show() {
     if (dialog.open) return;
-    dialog.showModal();
+    if (floating) dialog.show();
+    else dialog.showModal();
     const focus = content.querySelector('button:not([disabled]), select, input') ?? close;
     focus.focus();
   }};
