@@ -2,7 +2,10 @@ import {onLanguageChange, t, translateMarkup} from './i18n.mjs';
 import {cutLayout} from '../grain.mjs';
 import {partLabelIndex} from '../part-labels.mjs';
 import {reportInputs} from '../report-context.mjs';
-import {placeStack, planTransportLoads, stackHeight, startStack, transferPanel, transportWeight} from './transport-layout.mjs';
+import {betterPlan} from './transport-lab.mjs';
+import {renderTransportLayer} from './transport-layer-view.mjs';
+import {appStorage} from '../safe-storage.mjs';
+import {createDataTable} from '../ui-components.mjs';
 import {createTransportView} from './transport-view.mjs';
 
 const node = (tag, text) => {
@@ -39,7 +42,7 @@ function toggle(form, label, checked = false) {
 
 const normalize = value => String(value ?? '').normalize('NFKC').trim().toLowerCase();
 
-function panelsFor(context, include, liveCatalog) {
+export function panelsFor(context, include, liveCatalog) {
   const {customParts, allParts, finishes, selectedBoard, labels} = reportInputs(context);
   const ids = partLabelIndex(allParts);
   return customParts.filter(part => include(part, finishes[part.key])).map(part => {
@@ -50,263 +53,254 @@ function panelsFor(context, include, liveCatalog) {
     const matches = (liveCatalog?.[key] ?? []).filter(candidate => material &&
       (material.id ? candidate.id === material.id : normalize(material.name) && normalize(candidate.name) === normalize(material.name)));
     const weight = matches.length === 1 ? matches[0].weightKgM2 : !liveCatalog ? material?.weightKgM2 : null;
-    return {id: part.key, group: part.assembly ?? part.key, label: ids.get(part.key) ?? labels[part.key],
-      w, d, thickness, color: /^#[\da-f]{6}$/i.test(material?.color) ? material.color : '#c4aa86',
+    return {id: part.key, label: ids.get(part.key) ?? labels[part.key],
+      a: w, b: d, h: thickness, material: material?.name ?? '', color: /^#[\da-f]{6}$/i.test(material?.color) ? material.color : '#c4aa86',
       kg: Number.isFinite(weight) && weight > 0 ? w * d / 1e6 * weight : null};
   });
 }
 
 function weightLabel(parts) {
-  const {kg, known} = transportWeight(parts);
+  const knownWeights = parts.map(panel => panel.kg).filter(Number.isFinite);
+  const known = knownWeights.length;
+  const kg = knownWeights.reduce((total, weight) => total + weight, 0);
   return known ? '~' + new Intl.NumberFormat(document.documentElement.lang === 'en' ? 'en-GB' : 'bg-BG', {maximumFractionDigits: 2}).format(kg) +
     t(' кг') + (known < parts.length ? t(' за ') + known + t(' от ') + parts.length + t(' детайла') : '') :
     parts.length ? t('липсват данни') : t('0 кг');
 }
 
+const settingsKey = 'nediq.v3.transportSettings';
+const preference = () => {
+  try { return JSON.parse(appStorage.getItem(settingsKey)) ?? {}; }
+  catch { return {}; }
+};
+
 export function createTransportReport(includeInCut, loadCatalog) {
   const root = node('section');
   root.className = 'transportReport';
   root.hidden = true;
-  const visual = node('section');
-  const toolbar = node('div');
-  toolbar.className = 'pilotLibraryFolderBar';
-  const host = node('div');
-  host.className = 'transportCanvas';
-  visual.append(toolbar, host);
-  const aside = node('section');
-  aside.className = 'transportSidebar';
+
   const form = node('form');
   form.className = 'transportParameters';
-  form.append(node('h3', t('Параметри')));
-  const width = number(form, t('Ширина на товарната площ (мм)'), '1200');
-  const depth = number(form, t('Дължина на товарната площ (мм)'), '800');
-  const defaultHeight = '800';
-  const height = number(form, t('Максимална височина (мм)'), defaultHeight);
-  const rotate = toggle(form, t('Разреши завъртане на 90°'), true);
-  const byGroup = toggle(form, t('Подреждай по шкаф'));
-  const arrange = node('button', t('Подреди автоматично'));
-  arrange.className = 'nedPrimaryButton';
-  form.append(arrange);
+  const saved = preference();
+  const width = number(form, 'Ширина на товарната площ (мм)', saved.w ?? 1200);
+  const depth = number(form, 'Дължина на товарната площ (мм)', saved.d ?? 800);
+  const height = number(form, 'Максимална височина (мм)', saved.h ?? 800);
+  const support = node('select');
+  for (const percent of [80, 90, 100]) support.add(new Option(percent + '%', String(percent / 100)));
+  support.value = String([.8, .9, 1].includes(saved.support) ? saved.support : .8);
+  field(form, 'Минимална опора', support);
+  const rotate = toggle(form, 'Разреши завъртане на 90°', saved.rotate !== false);
+  const optimise = node('button', 'Оптимизирай');
+  optimise.className = 'nedPrimaryButton';
+  const improve = button('Подобри подреждането', () => run(true));
+  form.append(optimise, improve);
+
   const status = node('p');
   status.setAttribute('role', 'status');
-  const totals = node('p');
+  const total = node('strong');
+  const summary = node('div');
+  summary.className = 'transportSummary';
+  summary.append(total, status);
+
+  const left = node('section');
+  const right = node('section');
+  const loadPicker = field(left, 'Товар', node('select'));
+  const layerPicker = field(right, 'Слой', node('select'));
+  const host = node('div');
+  host.className = 'transportCanvas';
+  host.dataset.transportView = '3d';
+  const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+  svg.classList.add('transportCanvas');
+  svg.setAttribute('viewBox', '0 0 650 400');
+  svg.setAttribute('role', 'img');
+  const dimensions = node('p');
   const weight = node('section');
   weight.className = 'transportLoadWeight';
+  const weightHeading = node('h3', 'Тегло на текущия товар');
   const loadWeight = node('strong');
   const projectWeight = node('p');
-  weight.append(node('h3', t('Тегло на текущия товар')), loadWeight, projectWeight);
-  const loadPicker = node('select');
-  loadPicker.setAttribute('aria-label', t('Товар'));
-  const loadField = node('label', t('Товар'));
-  loadField.className = 'transportLoadPicker';
-  loadField.append(loadPicker);
-  toolbar.before(loadField);
-  const stacksPane = node('section');
-  const remainingPane = node('section');
-  aside.append(weight, form, status, totals, stacksPane, remainingPane);
-  root.append(visual, aside);
+  weight.append(weightHeading, loadWeight, projectWeight);
+  const rows = node('div');
+  const bad = node('div');
+  rows.className = bad.className = 'transportTable';
+  const badHeading = node('h3', 'Извън габаритите');
+  left.append(host, dimensions, weight, rows);
+  right.append(svg, badHeading, bad);
+  const note = node('p', 'Геометричната опора не гарантира устойчивост или товароносимост при транспорт.');
+  note.className = 'projectHint';
+  root.append(form, summary, left, right, note);
 
-  let view, plan, layout, area, selected, drag, source, contextKey, request = 0;
-  const emptyLoad = {stacks: []};
-  loadPicker.onchange = () => {
-    layout = plan.loads[Number(loadPicker.value)];
-    selected = layout.stacks[0];
-    options.partId = null;
-    status.textContent = '';
-    render(true);
-    loadPicker.focus();
-  };
-  const options = {labels: false, dimensions: false};
-  for (const [label, mode] of [['3D', '3d'], [t('Отгоре'), 'top'], [t('Отстрани'), 'side']]) {
-    toolbar.append(button(label, () => view?.aim(mode)));
-  }
-  for (const [label, key] of [[t('Етикети'), 'labels'], [t('Размери'), 'dimensions'], [t('Покажи слоевете'), 'layers']]) {
-    const control = button(label, () => {
-      options[key] = !options[key];
-      control.setAttribute('aria-pressed', String(options[key]));
-      view?.update(layout, area, selected, options);
-    });
-    control.setAttribute('aria-pressed', 'false');
-    toolbar.append(control);
-  }
-  visual.append(node('p', t('Плъзнете ред от списъка върху купчина или свободно място. За цяла купчина задръжте Shift.')));
+  let view, worker, timer, result, contextKey, catalogRequest = 0;
+  let panels = [];
+  let weights = new Map();
+  let area = getArea();
+  let progress = 'Подготвяне на подредбата…';
+  let elapsedMs = null;
 
-  function moveStack(stack, x, z) {
-    if (!placeStack(layout.stacks, stack, x, z, area)) {
-      status.textContent = t('Купчината трябва да остане в товарната площ и да не застъпва друга купчина.');
-      return;
-    }
-    Object.assign(stack, {x, z});
-    status.textContent = '';
-    render();
+  function getArea() {
+    return {w: width.valueAsNumber, d: depth.valueAsNumber, h: height.valueAsNumber,
+      support: Number(support.value), rotate: rotate.checked};
   }
 
-  function transfer(item, target, slot) {
-    if (!item || !target) return;
-    const {stack, index, part} = item;
-    if (!transferPanel(layout.stacks, stack, index, target, slot, part, area)) {
-      status.textContent = t('Плоскостта не се побира или няма цяла опора на това място.');
-      return;
-    }
-    if (!stack) plan.remaining = plan.remaining.filter(row => row !== part);
-    selected = target;
-    status.textContent = '';
-    render();
+  function renderStatus() {
+    status.textContent = t(progress) + (elapsedMs === null ? '' : ' · ' +
+      new Intl.NumberFormat(document.documentElement.lang, {maximumFractionDigits: 2}).format(elapsedMs / 1000) + t(' сек'));
   }
 
-  function makeDraggable(row, item) {
-    row.draggable = true;
-    row.ondragstart = event => {
-      drag = item;
-      event.dataTransfer.effectAllowed = 'move';
-      event.dataTransfer.setData('text/plain', item.part.label);
-    };
-    row.ondragend = () => { drag = null; };
+  function renderLayer() {
+    const load = result?.bins[Number(loadPicker.value)] ?? [];
+    renderTransportLayer(svg, load, area, Number(layerPicker.value));
   }
 
-  function render(resetCamera = false) {
-    stacksPane.replaceChildren(node('h3', t('Купчини')));
-    const placed = layout.stacks.flatMap(stack => stack.layers);
-    const placedCount = plan.loads.reduce((sum, load) =>
-      sum + load.stacks.reduce((count, stack) => count + stack.layers.length, 0), 0);
-    loadField.hidden = plan.loads.length === 0;
-    loadPicker.replaceChildren(...plan.loads.map((load, index) =>
-      new Option(t('Товар ') + (index + 1) + t(' от ') + plan.loads.length, index)));
-    if (layout !== emptyLoad) loadPicker.value = String(plan.loads.indexOf(layout));
-    totals.textContent = t('Общо за разкрой: ') + source.length + t(' · Подредени: ') + placedCount +
-      t(' · Остават: ') + plan.remaining.length + t(' · В този товар: ') + placed.length;
-    loadWeight.textContent = weightLabel(placed);
-    projectWeight.textContent = t('Общо за детайлите: ') + weightLabel(source);
-    const picker = node('select');
-    picker.setAttribute('aria-label', t('Избери купчина'));
-    picker.add(new Option(t('Избери купчина'), ''));
-    for (const [index, stack] of layout.stacks.entries()) {
-      picker.add(new Option(t('Купчина ') + (index + 1) + ' · ' + weightLabel(stack.layers), index));
-    }
-    picker.value = selected ? String(layout.stacks.indexOf(selected)) : '';
-    picker.onchange = () => {
-      selected = picker.value === '' ? null : layout.stacks[Number(picker.value)];
-      options.partId = null;
+  function table(items, placed) {
+    const headings = ['Етикет', 'Размери (мм)', 'Материал', 'Брой'];
+    if (placed) headings.push('Позиция X / Y / Z (мм)');
+    return createDataTable(headings.map(t), items.map(panel => [
+      panel.label, [placed ? panel.w : panel.a, placed ? panel.d : panel.b, panel.h].join(' × '),
+      panel.material || '—', 1, ...(placed ? [[panel.x, panel.y, panel.z].join(' / ')] : []),
+    ]));
+  }
+
+  function renderLoad(resetCamera = true) {
+    const load = result?.bins[Number(loadPicker.value)] ?? [];
+    const selectedLayer = layerPicker.value;
+    const levels = [...new Set(load.map(panel => panel.z))].sort((a, b) => a - b);
+    layerPicker.replaceChildren(...levels.map((z, index) =>
+      new Option(t('Слой ') + (index + 1) + ' · Z=' + z + t(' мм'), z)));
+    if (levels.includes(Number(selectedLayer))) layerPicker.value = selectedLayer || String(levels[0]);
+    layerPicker.disabled = !levels.length;
+    if (resetCamera) view?.update(load, area);
+    renderLayer();
+    const extent = (axis, dimension) => load.length
+      ? Math.max(...load.map(panel => panel[axis] + panel[dimension])) - Math.min(...load.map(panel => panel[axis]))
+      : 0;
+    const usedHeight = extent('z', 'h');
+    dimensions.textContent = [
+      [t('Ширина'), extent('x', 'w'), area.w],
+      [t('Дължина'), extent('y', 'd'), area.d],
+      [t('Височина'), usedHeight, area.h],
+    ].map(([name, used, limit]) => name + ': ' + used + ' / ' + limit + t(' мм')).join(' · ') +
+      ' · ' + t('Свободна височина') + ': ' + (area.h - usedHeight) + t(' мм');
+    loadWeight.textContent = weightLabel(load.map(panel => ({kg: weights.get(panel.id)})));
+    projectWeight.textContent = t('Общо за детайлите: ') + weightLabel(panels.map(panel => ({kg: weights.get(panel.id)})));
+    rows.replaceChildren(table(load, true));
+  }
+
+  function render(resetCamera = true) {
+    const selectedLoad = loadPicker.value;
+    loadPicker.replaceChildren(...(result?.bins ?? []).map((load, index) =>
+      new Option(t('Товар ') + (index + 1) + ' · ' + load.length + t(' бр.'), index)));
+    if (Number(selectedLoad) < loadPicker.options.length) loadPicker.value = selectedLoad || '0';
+    loadPicker.disabled = loadPicker.options.length === 0;
+    total.textContent = result ? t('Товари: ') + result.bins.length + t(' · Подредени: ') +
+      result.bins.reduce((sum, load) => sum + load.length, 0) + ' · ' + t('Извън габаритите') + ': ' + result.bad.length : '';
+    bad.replaceChildren(table(result?.bad ?? [], false));
+    renderLoad(resetCamera);
+    renderStatus();
+  }
+
+  function cancel() {
+    clearTimeout(timer);
+    worker?.terminate();
+    worker = null;
+    optimise.disabled = false;
+    improve.disabled = false;
+  }
+
+  function run(deep = false) {
+    cancel();
+    if (!form.reportValidity()) return;
+    const nextArea = getArea();
+    const unchanged = JSON.stringify(nextArea) === JSON.stringify(area);
+    if (!unchanged) result = null;
+    area = nextArea;
+    appStorage.setItem(settingsKey, JSON.stringify(area));
+    elapsedMs = null;
+    if (!panels.length) {
+      result = {bins: [], bad: [], height: 0};
+      progress = 'Няма детайли за подреждане.';
       render();
-      stacksPane.querySelector('select')?.focus();
+      return;
+    }
+    progress = 'Изчисляване…';
+    render(!result);
+    optimise.disabled = true;
+    improve.disabled = true;
+    const fail = () => {
+      cancel();
+      progress = 'Оптимизацията не завърши. Опитайте отново.';
+      renderStatus();
     };
-    stacksPane.append(picker);
-    if (selected) {
-      stacksPane.append(node('p', [selected.w, selected.d, stackHeight(selected)].join(' × ') + t(' мм · ') +
-        weightLabel(selected.layers)), node('p', t('Слоеве отдолу нагоре')));
-      const layers = node('ol');
-      const stack = selected;
-      for (const [index, part] of stack.layers.entries()) {
-        const item = {stack, index, part};
-        const row = node('li');
-        const identify = button(part.label + ' · ' + part.w + ' × ' + part.d + ' × ' + part.thickness + t(' мм'), () => {
-          options.partId = part.id;
-          render();
-          stacksPane.querySelector('[aria-pressed="true"]')?.focus();
-        });
-        identify.setAttribute('aria-pressed', String(options.partId === part.id));
-        row.append(identify);
-        makeDraggable(row, item);
-        row.ondragover = event => { if (drag) event.preventDefault(); };
-        row.ondrop = event => { event.preventDefault(); transfer(drag, stack, index); };
-        const up = button(t('Нагоре'), () => transfer(item, stack, index + 2));
-        const down = button(t('Надолу'), () => transfer(item, stack, index - 1));
-        up.disabled = stack.positioned || index === stack.layers.length - 1;
-        down.disabled = stack.positioned || index === 0;
-        row.append(up, down);
-        layers.append(row);
-      }
-      stacksPane.append(layers);
-    }
-    remainingPane.replaceChildren(node('h3', t('Оставащи детайли (') + plan.remaining.length + ')'));
-    const remaining = node('ul');
-    for (const part of plan.remaining) {
-      const row = node('li', part.label + ' · ' + part.w + ' × ' + part.d + t(' мм · ') + t(part.reason));
-      const item = {stack: null, index: -1, part};
-      makeDraggable(row, item);
-      const move = button(t('Добави към купчината'), () => transfer(item, selected, selected.layers.length));
-      move.disabled = !selected;
-      row.append(move);
-      remaining.append(row);
-    }
-    remainingPane.append(remaining);
-    view?.update(layout, area, selected, options, resetCamera);
+    try { worker = new Worker(new URL('./transport-worker.mjs', import.meta.url), {type: 'module'}); }
+    catch { fail(); return; }
+    const current = worker;
+    worker.onmessage = ({data}) => {
+      if (worker !== current || root.hidden) return;
+      if (data.failed) { fail(); return; }
+      cancel();
+      const improved = betterPlan(data.result, result);
+      if (improved) result = data.result;
+      elapsedMs = data.elapsedMs;
+      progress = improved ? 'Готово' : 'Запазена е по-добрата подредба.';
+      render(improved);
+    };
+    worker.onerror = () => { if (worker === current) fail(); };
+    worker.postMessage({panels, area, deep});
   }
 
-  function recalculate() {
-    area = {w: width.valueAsNumber, d: depth.valueAsNumber,
-      height: height.valueAsNumber, rotate: rotate.checked, byGroup: byGroup.checked};
-    plan = planTransportLoads(source, area);
-    layout = plan.loads[0] ?? emptyLoad;
-    selected = layout.stacks[0];
-    options.partId = null;
-    status.textContent = '';
-    render(true);
-  }
-
-  form.onsubmit = event => {
-    event.preventDefault();
-    if (form.reportValidity()) recalculate();
-  };
-
-  onLanguageChange(() => {
-    for (const region of [toolbar, form, weight.querySelector('h3'), loadField]) translateMarkup(region, {includeOptions: false});
-    if (plan) render();
+  form.onsubmit = event => { event.preventDefault(); run(); };
+  form.addEventListener('input', () => {
+    cancel();
+    result = null;
+    elapsedMs = null;
+    progress = 'Изчакване на новите параметри…';
+    render();
+    timer = setTimeout(() => {
+      if (root.hidden) return;
+      if (form.checkValidity()) run();
+      else { progress = 'Въведете валидни размери на транспортния обем.'; renderStatus(); }
+    }, 350);
   });
+  loadPicker.onchange = () => { layerPicker.value = ''; renderLoad(); };
+  layerPicker.onchange = renderLayer;
+  function localize() {
+    translateMarkup(form);
+    translateMarkup(left.querySelector('label'), {includeOptions: false});
+    translateMarkup(right.querySelector('label'), {includeOptions: false});
+    translateMarkup(weightHeading);
+    translateMarkup(badHeading);
+    note.textContent = t('Геометричната опора не гарантира устойчивост или товароносимост при транспорт.');
+    view?.localize();
+    if (!root.hidden) render(false);
+  }
+  onLanguageChange(localize);
+  localize();
 
   return {root, show(context) {
     root.hidden = false;
     if (!view) {
-      try {
-        view = createTransportView(host, stack => { selected = stack; options.partId = null; render(); }, moveStack,
-          (stack, point) => {
-            if (!drag) return;
-            if (stack) {
-              transfer(drag, stack, stack.layers.length);
-              return;
-            }
-            const {stack: from, index, part} = drag;
-            const created = startStack(layout.stacks, from, index, part,
-              Math.round(point.x), Math.round(point.z), area);
-            if (!created) {
-              status.textContent = t('Няма свободно място за нова купчина на тази позиция.');
-              return;
-            }
-            if (!from) plan.remaining = plan.remaining.filter(row => row !== part);
-            selected = created;
-            options.partId = part.id;
-            status.textContent = '';
-            render();
-          });
-      } catch {
-        host.textContent = t('3D изгледът изисква WebGL.');
-      }
+      try { view = createTransportView(host); }
+      catch { host.textContent = t('3D изгледът изисква WebGL.'); }
     }
-    const key = JSON.stringify([context.documentId, context.revision, context.scope]);
-    if (contextKey !== key) {
-      contextKey = key;
-      source = panelsFor(context, includeInCut);
-      if (!form.checkValidity()) {
-        width.value = '1200';
-        depth.value = '800';
-        height.value = defaultHeight;
-      }
-      recalculate();
-    } else render(true);
-    const ticket = ++request;
+    const nextKey = JSON.stringify([context.documentId, context.revision, context.scope]);
+    if (contextKey !== nextKey) {
+      contextKey = nextKey;
+      panels = panelsFor(context, includeInCut);
+      weights = new Map(panels.map(panel => [panel.id, panel.kg]));
+      result = null;
+    }
+    if (!result && !worker) run();
+    else render();
+    const ticket = ++catalogRequest;
     void loadCatalog?.(context.snapshot.materials.activeBase).then(catalog => {
-      if (!catalog || ticket !== request) return;
-      const updated = panelsFor(context, includeInCut, catalog);
-      const weights = new Map(updated.map(part => [part.id, part.kg]));
-      source = updated;
-      for (const part of [...plan.remaining, ...plan.loads.flatMap(load => load.stacks.flatMap(stack => stack.layers))]) {
-        part.kg = weights.get(part.id) ?? null;
-      }
-      render();
+      if (!catalog || ticket !== catalogRequest || root.hidden) return;
+      weights = new Map(panelsFor(context, includeInCut, catalog).map(panel => [panel.id, panel.kg]));
+      renderLoad(false);
     }).catch(() => {});
   }, hide() {
-    request++;
     root.hidden = true;
+    catalogRequest++;
+    cancel();
     view?.dispose();
     view = null;
   }};

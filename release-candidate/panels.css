@@ -658,101 +658,59 @@ body.ned-shell #staging-auth :is(.publicAccountMenu > summary, .publicBaseChoice
 
 .transportReport:not([hidden]) {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(300px, 28%);
-  gap: 12px;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
   padding: 8px;
 }
 
-.transportSidebar {
-  padding-inline: 10px;
-  border-inline-start: 1px solid var(--nd-border);
-  overflow-wrap: anywhere;
-}
-
+.transportReport > form,
+.transportReport > .transportSummary,
+.transportReport > .projectHint { grid-column: 1 / -1; }
+.transportReport > section { min-width: 0; }
 .transportParameters {
-  display: grid;
+  display: flex;
+  flex-wrap: wrap;
   gap: 8px;
+  align-items: end;
 }
-
 .transportParameters label:has(input[type="number"]) {
   display: grid;
   gap: 3px;
 }
+.transportParameters input[type="number"] { width: 100%; min-width: 0; }
+.transportReport > section > label { display: flex; align-items: center; gap: 6px; margin-bottom: 6px; }
+.transportSummary { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; }
+.transportSummary p { margin: 0; }
 
 .transportCanvas {
-  position: relative;
-  height: clamp(250px, 52dvh, 580px);
+  display: block;
+  width: 100%;
+  height: clamp(220px, 43dvh, 465px);
   overflow: hidden;
   border: 1px solid var(--nd-border);
+  background: #eef3f9;
+}
+.transportCanvas canvas { display: block; touch-action: none; }
+.transportTable { overflow-x: auto; }
+.transportTable table { width: 100%; border-collapse: collapse; }
+.transportTable th, .transportTable td { padding: 4px 6px; border: 1px solid var(--nd-border); }
+.transportTable td:first-child, .transportTable td:nth-child(2) { white-space: nowrap; }
+.transportReport > section > p, .transportReport > section > h3 { margin: 8px 0 4px; }
+.transportLoadWeight {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px 10px;
+  padding: 5px 8px;
+  margin-block: 6px;
   background: var(--nd-panel);
 }
-
-.transportCanvas canvas {
-  display: block;
-  touch-action: none;
-}
-
-.transportCanvas canvas[data-drop="valid"] { cursor: move; }
-.transportCanvas canvas[data-drop="invalid"] { cursor: not-allowed; }
-
-.transportCanvasLabels {
-  position: absolute;
-  inset: 0;
-  pointer-events: none;
-}
-
-.transportCanvasLabels span {
-  position: absolute;
-  transform: translate(-50%, -100%);
-  background: #fff;
-  color: var(--nd-text);
-  border-radius: 4px;
-  padding: 3px 5px;
-  white-space: nowrap;
-}
-
-.transportReport li {
-  margin-block: 5px;
-}
-
-.transportReport li button {
-  margin-inline-start: 5px;
-}
-
+.transportLoadWeight h3, .transportLoadWeight p { margin: 0; }
 @media (max-width: 720px) {
   .transportReport:not([hidden]) { grid-template-columns: minmax(0, 1fr); }
-  .transportSidebar { padding-inline: 0; border-inline-start: 0; }
   .transportCanvas { height: clamp(200px, 38dvh, 340px); }
 }
 
-.transportSidebar {
-  min-width: 0;
-}
-
-.transportLoadPicker:not([hidden]) {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  margin-block-end: 8px;
-}
-
-.transportLoadWeight {
-  padding: 10px 12px;
-  border: 1px solid var(--nd-border);
-  border-radius: 5px;
-  background: var(--nd-panel);
-}
-
-.transportLoadWeight h3,
-.transportLoadWeight p {
-  margin: 0;
-}
-
-.transportLoadWeight strong {
-  display: block;
-  margin-block: 4px;
-  font-size: 20px;
-}
 
 body.ned-shell header #staging-auth .v3LanguageChoice {
   flex: none;
