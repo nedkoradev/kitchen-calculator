@@ -1,6 +1,6 @@
 import {decorateAction} from '../icons.mjs';
 import {appStorage} from '../safe-storage.mjs';
-import {workspaceHelp} from './help-content.mjs';
+import {workspaceHelp, workspaceWelcome} from './help-content.mjs';
 import {onLanguageChange, t as text} from './i18n.mjs';
 
 const preference='nedIQ.help.showAtStartup';
@@ -81,9 +81,14 @@ export function installHelp(){
  const welcome=dialogFrame('welcomeDialog',text);
  function renderWelcome(){
   welcome.title.textContent=text('Добре дошли в NED-IQ');
-  welcome.body.replaceChildren(element('p',text('Кратко ръководство за начало')));
-  renderQuick(welcome.body,guide);
-  welcome.body.append(element('p',text('Подробни инструкции в меню „Помощ“')));
+  const copy=workspaceWelcome(document.documentElement.lang);
+  const tagline=element('p');
+  tagline.append(element('strong',copy.tagline));
+  welcome.body.replaceChildren(tagline,element('p',copy.intro));
+  renderQuick(welcome.body,copy.sections);
+  const closing=element('p');
+  closing.append(element('strong',copy.closing));
+  welcome.body.append(closing,element('p',text('Подробни инструкции в меню „Помощ“')));
  }
  renderWelcome();
  let showAtStartup=appStorage.getItem(preference)!=='off';
@@ -103,7 +108,7 @@ export function installHelp(){
   return label;
  }
  const preferenceLabel=startupPreference();
- const start=button(text('Започни работа'),()=>welcome.dialog.close());
+ const start=button(text('Да започваме'),()=>welcome.dialog.close());
  start.className='nedPrimaryButton';
  welcome.footer.append(preferenceLabel,start);
 
