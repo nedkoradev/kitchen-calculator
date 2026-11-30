@@ -165,9 +165,9 @@ export function createPilotMaterialEditor(container, onDirty = () => {}, persist
     const initialInputs = () => JSON.stringify([...inputs].map(([key, input]) =>
       [key, input.type === 'checkbox' ? input.checked : input.value]));
     const startingInputs = initialInputs();
-    const startingPhoto = appearance.querySelector('#materialPhotoUrl')?.value;
+    const startingPhoto = appearance.querySelector('#materialTextureUrl')?.value;
     formDirty = () => popup.open && (initialInputs() !== startingInputs ||
-      appearance.querySelector('#materialPhotoUrl')?.value !== startingPhoto ||
+      appearance.querySelector('#materialTextureUrl')?.value !== startingPhoto ||
       readPhoto() !== (validTextureUrl(original.textureUrl) || ''));
     const guardedClose = async () => {
       if (pending) return;
