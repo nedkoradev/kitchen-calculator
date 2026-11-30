@@ -197,9 +197,10 @@ const path = require('node:path');
     assert.equal(await page.locator('#shellTools').isVisible(), true,
       'The authenticated v3 tool shell must become visible');
 
-    // One real toolbar above the viewport, with desktop compact and touch sizes.
-    for (const width of [1400, 900, 390, 320]) {
+    // Desktop uses one vertical toolbar; narrow screens retain horizontal touch targets.
+    for (const width of [1400, 1000, 900, 390, 320]) {
       await page.setViewportSize({width, height: 820});
+      await page.waitForFunction(desktop => document.body.classList.contains('v3VerticalToolbar') === desktop, width > 900);
       assert.equal(await page.locator('#shellTools > #shellBottomTools .historyTools #undoStep').count(), 1);
       assert.equal(await page.locator('#shellTools #viewControlsDock').count(), 1);
       const geometry = await page.evaluate(() => {
@@ -208,12 +209,25 @@ const path = require('node:path');
           undo: rect('undoStep').toJSON(), dimensions: rect('nedDimensionsToggle').toJSON(),
           status: rect('integration-status').toJSON(), header: document.querySelector('header').getBoundingClientRect().toJSON(),
           main: document.querySelector('main').getBoundingClientRect().toJSON(), viewportHeight: innerHeight,
+          outline: rect('outlinePanel').toJSON(), inspector: rect('inspectorPanel').toJSON(), menus: rect('shellMenus').toJSON(),
           scrollWidth: document.documentElement.scrollWidth};
       });
-      assert.ok(geometry.toolbar.bottom <= geometry.view.top + 1);
-      assert.ok(Math.abs(geometry.undo.top - geometry.dimensions.top) <= 2);
-      assert.equal(geometry.undo.width, width > 900 ? 32 : 44);
-      assert.equal(geometry.dimensions.width, width > 900 ? 32 : 44);
+      if (width > 900) {
+        assert.equal(await page.locator('main > #shellTools').count(), 1);
+        assert.equal(geometry.toolbar.width, 40);
+        assert.ok(geometry.toolbar.right <= geometry.outline.left + 1);
+        assert.ok(Math.abs(geometry.toolbar.top - geometry.view.top) <= 6);
+        assert.ok(geometry.dimensions.top > geometry.undo.top);
+        assert.ok(Math.abs(geometry.undo.left - geometry.dimensions.left) <= 2);
+        assert.equal(geometry.inspector.width, width > 1100 ? 187 : 167);
+        assert.ok(Math.abs(geometry.main.top - geometry.menus.bottom) <= 2);
+      } else {
+        assert.equal(await page.locator('body > #shellTools').count(), 1);
+        assert.ok(geometry.toolbar.bottom <= geometry.view.top + 1);
+        assert.ok(Math.abs(geometry.undo.top - geometry.dimensions.top) <= 2);
+      }
+      assert.equal(geometry.undo.width, width > 900 ? 28 : 44);
+      assert.equal(geometry.dimensions.width, width > 900 ? 28 : 44);
       assert.ok(geometry.status.top >= geometry.header.top && geometry.status.bottom <= geometry.header.bottom + 1);
       assert.equal(geometry.status.width, 18);
       assert.ok(geometry.main.bottom >= geometry.viewportHeight - 2, 'The scene uses the former footer height');
@@ -222,7 +236,16 @@ const path = require('node:path');
       const last = await page.locator('#nedDimensionsToggle').boundingBox();
       assert.ok(last.x >= -1 && last.x + last.width <= width + 1);
     }
+    // All buttons remain reachable even on a short desktop viewport.
+    await page.setViewportSize({width: 1400, height: 480});
+    await page.waitForFunction(() => document.body.classList.contains('v3VerticalToolbar'));
+    await page.locator('#nedDimensionsToggle').scrollIntoViewIfNeeded();
+    const shortToolbar = await page.locator('#shellTools').boundingBox();
+    const shortLast = await page.locator('#nedDimensionsToggle').boundingBox();
+    assert.ok(shortLast.y >= shortToolbar.y - 1 && shortLast.y + shortLast.height <= shortToolbar.y + shortToolbar.height + 1);
+    assert.ok(await page.locator('#shellTools').evaluate(node => node.scrollTop > 0));
     await page.setViewportSize({width: 390, height: 820});
+    await page.waitForFunction(() => !document.body.classList.contains('v3VerticalToolbar'));
     await page.locator('#shellTools').evaluate(node => { node.scrollLeft = 0; });
 
     // Exercise the public dropdown layout with the actual authenticated shell.
@@ -265,9 +288,10 @@ const path = require('node:path');
     await library.waitFor({state: 'visible'});
     assert.equal(await page.locator('header #staging-auth [role="status"]').count(), 1);
     await page.setViewportSize({width: 1400, height: 900});
+    await page.waitForFunction(() => document.body.classList.contains('v3VerticalToolbar'));
     const stageTop = (await page.locator('main').boundingBox()).y;
-    const tools = await page.locator('#shellTools').boundingBox();
-    assert.ok(Math.abs(stageTop - (tools.y + tools.height)) <= 2, 'The desktop scene starts directly below the tools');
+    const menus = await page.locator('#shellMenus').boundingBox();
+    assert.ok(Math.abs(stageTop - (menus.y + menus.height)) <= 2, 'The desktop workspace starts directly below the menus');
     assert.equal(await page.locator('#projectNewCabinet').getAttribute('title'), 'Нов шкаф');
     await page.locator('#projectAddHorizontal').click();
     await status.getByText(/Незаписани промени/).waitFor({timeout: 5000});
