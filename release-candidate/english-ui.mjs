@@ -336,7 +336,7 @@ export const english = Object.freeze({
   "Закупена площ/дължина": "Purchased area / length",
   "Остатък": "Remaining stock",
   "Цена": "Price",
-  "Изчисление с {usage} използваемост и избор между цели и половин листове по цена; не е оптимизиран геометричен разкрой. ПДЧ/ХДФ: {usage} използваемост по площ. Плотове: по дължина и реално побиране на детайлите, без коефициент за използваемост. Не включва обков.": "Estimates use {usage} sheet utilisation and choose full or half sheets by price. They do not optimise the cut layout. Particleboard and HDF use {usage} of the sheet area. Worktops are estimated by length and panel fit. Hardware is excluded.",
+  "Изчисление с {usage} използваемост и избор между цели и половин листове по цена; не е оптимизиран геометричен разкрой. ПДЧ/ХДФ: {usage} използваемост по площ. Плотове: по дължина и реално побиране на детайлите, без коефициент за използваемост.": "Estimates use {usage} sheet utilisation and choose full or half sheets by price. They do not optimise the cut layout. Particleboard and HDF use {usage} of the sheet area. Worktops are estimated by length and panel fit.",
   " Някои материали нямат цена.": " Some material prices are missing.",
   " мм": " mm",
   " м²": " m²",
@@ -484,4 +484,9 @@ export const english = Object.freeze({
   "Влез с Google за облачните настройки.": "Sign in with Google to access cloud settings.",
   "Няма свободно място за модела в стаята.": "There is no room for the model.",
   "Моделът съдържа невалидни размери или застъпване между детайли.": "The model contains invalid dimensions or overlapping panels.",
+  'Включи в разходите': 'Include in project costs',
+  'Не включвай': 'Do not include',
+  'Обков': 'Hardware',
+  'Уреди': 'Appliances',
+  'Цена (€)': 'Price (€)',
 });

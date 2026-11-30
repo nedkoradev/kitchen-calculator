@@ -1,4 +1,5 @@
 import {projectData, projectName} from '../project-model.mjs';
+import {validExtraCost} from '../release-candidate/item-properties.mjs';
 
 export const SCHEMA_VERSION = 1;
 export const PROJECTS_FOLDER = Object.freeze({id: 'system:projects', name: 'Проекти', parentId: null});
@@ -67,7 +68,20 @@ export function validateDocument(document) {
   for (const key of [...catalogByType.values(), 'edgeMaterials']) {
     for (const entry of document.materials[key]) record(entry, 'material');
   }
-  for (const {finish} of document.parts) {
+  for (const {part, finish} of document.parts) {
+    if (part.extraCost !== undefined && !validExtraCost(part.extraCost)) throw new TypeError('Invalid item cost');
+    if (part.groupProperties !== undefined) {
+      const groups = [...(part.assemblyStack ?? []), part.assembly];
+      if (!Array.isArray(part.groupProperties) || part.groupProperties.length > groups.length) throw new TypeError('Invalid group properties');
+      for (const [index, entry] of part.groupProperties.entries()) {
+        if (entry === null) continue;
+        if (!groups[index]) throw new TypeError('Unreferenced group properties');
+        record(entry, 'group properties');
+        if (entry.extraCost != null && !validExtraCost(entry.extraCost)) throw new TypeError('Invalid group cost');
+        if (entry.locks !== undefined && Object.entries(record(entry.locks, 'group locks'))
+          .some(([axis, locked]) => !['w', 'h', 'd'].includes(axis) || typeof locked !== 'boolean')) throw new TypeError('Invalid group locks');
+      }
+    }
     if (finish == null) continue;
     record(finish, 'finish');
     const key = catalogByType.get(finish.materialType ?? 'pdc');

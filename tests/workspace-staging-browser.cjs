@@ -223,7 +223,7 @@ const path = require('node:path');
     await cabinet.getByRole('button', {name: 'Създай шкаф', exact: true}).click();
     await cabinet.waitFor({state: 'detached', timeout: 5000});
     await page.waitForFunction(() => document.querySelector('#groupList').textContent.includes('Долен шкаф'));
-    const combined = await draftDocument(14);
+    let combined = await draftDocument(14);
     assert.equal(combined.parts.length, 14);
     assert.deepEqual(combined.parts[0], single.parts[0]);
     const groupId = combined.parts[1].part.assembly;
@@ -232,6 +232,40 @@ const path = require('node:path');
     assert.ok(operations.every(operation => ['pending', 'list', 'materialBases', 'materialBaseRead', 'readModel', 'readProject'].includes(operation)),
       'Object creation must commit locally before any Firestore write');
 
+    await page.keyboard.press('Control+z');
+    await draftDocument(1);
+    await page.keyboard.press('Control+Shift+z');
+    assert.deepEqual(await draftDocument(14), combined);
+    // Reattach the selection after replaying the cabinet creation.
+    await page.locator('#groupList').getByText('Долен шкаф', {exact: false}).first().click();
+
+    // Group locks apply to the outer cabinet without changing individual panel locks.
+    const width = page.locator('#partW');
+    const initialWidth = await width.inputValue();
+    await page.locator('#lockW').check();
+    assert.equal(await width.isDisabled(), true);
+    await width.evaluate(field => {
+      field.valueAsNumber += 100;
+      field.dispatchEvent(new Event('change', {bubbles: true}));
+    });
+    assert.equal(await width.inputValue(), initialWidth);
+    await page.locator('#lockW').uncheck();
+    assert.equal(await width.isEnabled(), true);
+    await page.locator('#lockW').check();
+
+    const itemSection = page.locator('[data-inspector-section=general]');
+    if (await itemSection.getAttribute('open') === null) await itemSection.locator('summary').click();
+    await page.locator('#itemCostCategory').selectOption('hardware');
+    const extraPrice = page.locator('#itemCostAmount');
+    await extraPrice.fill('27.50');
+    await extraPrice.press('Tab');
+    await page.waitForFunction(() => {
+      const key = 'nedIQ.workspace.test.v1:' + JSON.stringify(['stage-pilot', 'stage-pilot']);
+      const draft = JSON.parse(localStorage.getItem(key));
+      return draft && JSON.parse(draft.text).document.parts[1].part.groupProperties?.some(row => row?.extraCost?.cents === 2750);
+    });
+    combined = await draftDocument(14);
+    assert.equal(combined.parts[1].part.groupProperties.find(Boolean).locks.w, true);
     const scene = page.locator('#view canvas');
     const canvas = await scene.elementHandle();
     const initialSelection = await page.locator('#groupList').innerHTML();
@@ -347,6 +381,10 @@ const path = require('node:path');
     await assertScene();
     await reports.getByRole('button', {name: 'Себестойност', exact: true}).click();
     await reports.locator('#projectCosts tbody tr').first().waitFor();
+    const hardwareRow = reports.locator('#projectCosts [data-user-label]').filter({hasText: 'Долен шкаф'});
+    assert.equal(await hardwareRow.count(), 1);
+    assert.match(await hardwareRow.innerText(), /27\.50 €/);
+    assert.equal(await reports.locator('#projectCosts .costSection').filter({hasText: 'Обков'}).count(), 1);
     const transportButton = reports.getByRole('button', {name: 'Подреждане за транспорт', exact: true});
     await transportButton.click();
     await reports.locator('.transportCanvas canvas').waitFor();
@@ -458,9 +496,17 @@ const path = require('node:path');
     await touch.detach();
     await page.setViewportSize({width: 1400, height: 900});
     await assertScene();
+    const waitForGroupCharge = cents => page.waitForFunction(expected => {
+      const key = 'nedIQ.workspace.test.v1:' + JSON.stringify(['stage-pilot', 'stage-pilot']);
+      const draft = JSON.parse(localStorage.getItem(key));
+      if (!draft) return false;
+      const part = JSON.parse(draft.text).document.parts[1]?.part;
+      return part && (part.groupProperties?.find(Boolean)?.extraCost?.cents ?? null) === expected;
+    }, cents);
     await page.keyboard.press('Control+z');
-    await draftDocument(1);
+    await waitForGroupCharge(null);
     await page.keyboard.press('Control+Shift+z');
+    await waitForGroupCharge(2750);
     assert.deepEqual(await draftDocument(14), combined);
 
     const savedName = 'Обекти от пилота';

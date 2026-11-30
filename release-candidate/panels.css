@@ -759,3 +759,20 @@ body.ned-shell header #staging-auth .v3LanguageChoice {
   min-width: 36px;
   padding-inline: 6px;
 }
+
+/* Match the cutting report's compact grid and scroll narrow screens. */
+#projectCosts { overflow-x: auto; }
+#projectCosts .oldStyleCosts { width: 100%; border-collapse: collapse; }
+#projectCosts .oldStyleCosts th,
+#projectCosts .oldStyleCosts td {
+  border: 1px solid #aebfd1;
+  font-size: 12px;
+  line-height: 1.15;
+  padding: 4px 6px;
+}
+#projectCosts .oldStyleCosts td:not(:first-child) { white-space: nowrap; }
+#projectCosts .oldStyleCosts .costSection td { background: #ebf1f8; font-weight: 600; }
+#projectCosts .oldStyleCosts .costSubtotal td { font-weight: 600; }
+#projectCosts .oldStyleCosts .costGrandTotal td { background: #2b3e53; color: #fff; font-weight: 700; }
+#itemCostCategory,
+#itemCostAmount { display: block; width: 100%; }
