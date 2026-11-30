@@ -67,11 +67,20 @@ export function mountWorkspaceEditor(editor, {store, drafts, profiles, initialSc
     select.value = initialScope.ownerUid;
     select.onchange = () => bridge.initialize(profiles.find(profile => profile.scope.ownerUid === select.value).scope);
   }
-  function report(failure) { status.textContent = t(failure.message); }
+  function setStatus(message, kind) {
+    status.textContent = message;
+    if (panels) {
+      status.dataset.state = kind;
+      status.title = message;
+    }
+  }
+  function report(failure) { setStatus(t(failure.message), 'error'); }
   const library = panels ? byId('navLibrary') : button(t('Обща библиотека'), () => { void openLibrary().catch(report); });
   if (panels) {
     panels.diagnostics.append(retry);
-    document.querySelector('main').after(status);
+    // Keep the live status, but give its former full-width row to the scene.
+    status.tabIndex = 0;
+    byId('documentHeading').after(status);
   } else {
     const controls = documentElement('nav', 'toolIcons');
     controls.setAttribute('aria-label', 'Интеграция NED-IQ');
@@ -92,9 +101,12 @@ export function mountWorkspaceEditor(editor, {store, drafts, profiles, initialSc
     const workspace = state.workspace;
     const message = state.confirmation ? t('Незаписани промени') : (state.error ? t(state.error.message) : null) ??
       (state.gate !== 'ready' ? state.gate : workspace?.dirty ? t('Незаписани промени') : t('Готово'));
-    status.textContent = [visualError ? t(visualError) : captureError ? t(captureError) : message, workspace?.document.name,
+    const kind = visualError || captureError || state.error ? 'error' :
+      state.busy || state.gate !== 'ready' ? 'busy' :
+      state.confirmation || workspace?.dirty || workspace?.draftStatus === 'restored' ? 'warning' : 'ready';
+    setStatus([visualError ? t(visualError) : captureError ? t(captureError) : message, workspace?.document.name,
       workspace?.draftStatus === 'restored' ? t('Възстановена чернова') : '',
-      workspace?.reconciledDocument ? t('Сверен запис') : ''].filter(Boolean).join(' · ');
+      workspace?.reconciledDocument ? t('Сверен запис') : ''].filter(Boolean).join(' · '), kind);
   }
 
   function render(state) {
@@ -119,7 +131,7 @@ export function mountWorkspaceEditor(editor, {store, drafts, profiles, initialSc
     }
     editor.title(workspace.document.name);
     if (visualError) {
-      status.textContent = visualError;
+      setStatus(t(visualError), 'error');
       document.querySelector('main').inert = true;
       library.disabled = true;
     }
