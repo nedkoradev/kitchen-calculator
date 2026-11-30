@@ -66,13 +66,44 @@ test('Transport Lab standard and intensive modes meet or beat the pinned Mini To
   assertArrangement(deep, labPanels, transportArea);
   assert.ok(!betterPlan(reference, fast));
   assert.deepEqual(fast.bins.map(load => load.length), [66]);
-  assert.deepEqual(fast.bad.map(panel => panel.id), reference.bad.map(panel => String(panel.id)));
-  assert.ok(fast.height <= 621);
+  assert.deepEqual(fast.bad.map(panel => panel.id).sort(), reference.bad.map(panel => String(panel.id)).sort());
+  assert.ok(fast.height <= transportArea.h);
   assert.equal(deep.bins.length, 1);
   assert.equal(deep.bins[0].length, 66);
   assert.equal(deep.bad.length, 7);
-  assert.ok(deep.height <= 621);
+  assert.ok(deep.height <= transportArea.h);
   assert.ok(!betterPlan(fast, deep));
+});
+
+test('transport gives the same physical arrangement for Salex, label, reverse and 20 shuffled orders', (test) => {
+  const baselineStart = performance.now();
+  const baseline = solveTransport(labPanels, transportArea);
+  test.diagnostic('Deterministic transport standard, first run: ' + (performance.now() - baselineStart).toFixed(0) + ' ms');
+  assert.deepEqual(baseline.bins.map(load => load.length), [66]);
+  assertArrangement(baseline, labPanels, transportArea);
+  const byLabel = [...labPanels].sort((a, b) => a.label.localeCompare(b.label, 'bg', {numeric: true}));
+  const variants = [byLabel, [...labPanels].reverse()];
+  for (let seed = 1; seed <= 20; seed++) {
+    let state = seed;
+    const shuffle = [...labPanels];
+    for (let i = shuffle.length - 1; i > 0; i--) {
+      state = (Math.imul(state, 1664525) + 1013904223) >>> 0;
+      const j = Math.floor(state / 4294967296 * (i + 1));
+      [shuffle[i], shuffle[j]] = [shuffle[j], shuffle[i]];
+    }
+    variants.push(shuffle);
+  }
+  assert.equal(new Set([labPanels, ...variants].map(order => order.map(panel => panel.id).join(','))).size, 23);
+  for (const [index, order] of variants.entries()) {
+    assert.deepEqual(solveTransport(order, transportArea), baseline, 'Different arrangement for input ' + (index + 2));
+  }
+});
+
+test('transport compares the tallest load before the sum of heights', () => {
+  const loads = heights => ({bins: heights.map(h => [{x: 0, y: 0, z: 0, w: 1, d: 1, h}]),
+    height: heights.reduce((sum, h) => sum + h, 0)});
+  assert.ok(betterPlan(loads([6, 6]), loads([8, 3])));
+  assert.ok(!betterPlan(loads([8, 3]), loads([6, 6])));
 });
 
 test('transport keeps different thicknesses, reacts to volume and accounts for empty projects', () => {
@@ -89,7 +120,7 @@ test('transport keeps different thicknesses, reacts to volume and accounts for e
   assert.deepEqual(tall.bad.map(panel => panel.id), ['p3']);
   assertArrangement(short, panels, low);
   assertArrangement(tall, panels, high);
-  assert.deepEqual(solveTransport(panels, {...high, rotate: false}).bad.map(panel => panel.id), ['p1', 'p3']);
+  assert.deepEqual(solveTransport(panels, {...high, rotate: false}).bad.map(panel => panel.id).sort(), ['p1', 'p3']);
   assert.deepEqual(solveTransport([], high, true), {bins: [], bad: [], height: 0});
 });
 

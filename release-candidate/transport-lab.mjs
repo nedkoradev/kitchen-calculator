@@ -17,6 +17,20 @@ export function supportRatio(x, y, w, d, z, supports) {
   return area / (w * d);
 }
 
+// Tie-break by immutable physical identity. Neither the project nor the export
+// order participates in the sort or in the assignment of random weights.
+function comparePanels(a, b) {
+  return b.a - a.a || b.b - a.b || b.h - a.h || (a.id < b.id ? -1 : a.id > b.id ? 1 : 0);
+}
+
+const startingScores = [
+  p => p.a * p.b,
+  p => Math.max(p.a, p.b),
+  p => Math.min(p.a, p.b),
+  p => p.a + p.b,
+  p => p.h,
+];
+
 function layeredSearch(good, {w: W, d: D, h: H, support: S, rotate}, attempts, wide, {priority = new Set(), start = 0, target = null} = {}) {
   let best = null;
   let seed = 91;
@@ -30,14 +44,15 @@ function layeredSearch(good, {w: W, d: D, h: H, support: S, rotate}, attempts, w
       Math.max(0, Math.min(y + d, r.y + r.d) - Math.max(y, r.y))
     );
   }
+  const orders = startingScores.map(score => [...good].sort((a, b) => score(b) - score(a) || comparePanels(a, b)));
   for (let t = 0; t < attempts; t++) {
-    let rem = good.slice(),
-      bins = [];
-    let weights = new Map(
+    const weights = new Map(
       good.map((q) => [q.id, t === 0 ? 1 : Math.exp((rnd() - 0.5) * (wide ? 2.5 : 0.6))]),
     );
     // Advance the seed through skipped attempts so resumed searches use the same sequence.
     if (t < start) continue;
+    let rem = orders[t % orders.length].slice();
+    const bins = [];
     while (rem.length) {
       let bin = [];
       while (rem.length) {
@@ -132,12 +147,8 @@ function layeredSearch(good, {w: W, d: D, h: H, support: S, rotate}, attempts, w
       (a, b) => a + Math.max(...b.map((q) => q.z + q.h)),
       0,
     );
-    if (
-      !best ||
-      bins.length < best.bins.length ||
-      (bins.length === best.bins.length && height < best.height)
-    )
-      best = {bins, height};
+    const candidate = {bins, height};
+    if (betterPlan(candidate, best)) best = candidate;
     if ((!wide && bins.length === 1) || bins.length === target) break;
   }
   return best;
@@ -259,26 +270,55 @@ export function mergeLoads(result, {w: W, d: D, h: H, support: S, rotate}) {
   return result;
 }
 
+function planScore(plan) {
+  let maxHeight = 0;
+  let envelope = 0;
+  let minVolume = Infinity;
+  let maxVolume = 0;
+  for (const load of plan.bins) {
+    let height = 0, left = Infinity, front = Infinity, right = 0, back = 0, volume = 0;
+    for (const p of load) {
+      height = Math.max(height, p.z + p.h);
+      left = Math.min(left, p.x);
+      front = Math.min(front, p.y);
+      right = Math.max(right, p.x + p.w);
+      back = Math.max(back, p.y + p.d);
+      volume += p.w * p.d * p.h;
+    }
+    maxHeight = Math.max(maxHeight, height);
+    envelope += (right - left) * (back - front) * height;
+    minVolume = Math.min(minVolume, volume);
+    maxVolume = Math.max(maxVolume, volume);
+  }
+  return [maxHeight, envelope, plan.bins.length ? maxVolume - minVolume : 0, plan.height];
+}
+
 export function betterPlan(candidate, current) {
-  return !current || candidate.bins.length < current.bins.length ||
-    (candidate.bins.length === current.bins.length && candidate.height < current.height);
+  if (!current) return true;
+  if (candidate.bins.length !== current.bins.length) return candidate.bins.length < current.bins.length;
+  const a = planScore(candidate);
+  const b = planScore(current);
+  const index = a.findIndex((value, i) => value !== b[i]);
+  return index !== -1 && a[index] < b[index];
 }
 
 export function solveTransport(panels, area, deep = false) {
   const good = [];
   const bad = [];
-  for (const part of panels) {
+  for (const part of [...panels].sort(comparePanels)) {
     const fits = part.h <= area.h && orientations(part.a, part.b, area.rotate)
       .some(([w, d]) => w <= area.w && d <= area.d);
     (fits ? good : bad).push(part);
   }
   if (!good.length) return {bins: [], bad, height: 0};
   const finish = result => compact(mergeLoads(result, area), area);
-  const layer = layeredSearch(good, area, deep ? 12 : 2, false);
+  const layer = finish(layeredSearch(good, area, deep ? 12 : 8, false));
   const standardWideAttempts = 8;
   const intensiveWideAttempts = 100;
-  const wide = layeredSearch(good, area, deep ? intensiveWideAttempts : standardWideAttempts, true);
-  let best = finish(betterPlan(wide, layer) ? wide : layer);
+  // The first wide attempt has the same scoring, ordering and weights as
+  // the first layered attempt. Start wide at one to avoid solving it twice.
+  const wide = finish(layeredSearch(good, area, deep ? intensiveWideAttempts : standardWideAttempts, true, {start: 1}));
+  let best = betterPlan(wide, layer) ? wide : layer;
   if (best.bins.length > 1) {
     const priority = new Set(best.bins.at(-1).map(part => part.id));
     const alternative = finish(layeredSearch(good, area, deep ? 12 : 2, true, {priority}));
