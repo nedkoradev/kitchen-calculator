@@ -239,8 +239,43 @@ export function installPilotPanels({renderMaterials, renderReport, transportCont
     baseSelect.dataset.activeId = id || '';
     baseSelect.dataset.activeName = name || '';
   }
+  let savingBase = false;
+  function setBaseBusy(busy) {
+    savingBase = busy;
+    baseSelect.disabled = busy;
+    baseActions.inert = busy;
+    basePreview.inert = busy;
+    baseBar.setAttribute('aria-busy', String(busy));
+  }
   const baseEditor = createPilotMaterialEditor(basePreview, dirty => {
-    if (dirty) setBaseStatus('Има незаписани промени. Натисни „Запази базата“.');
+    if (dirty) setBaseStatus(t('Има незаписани промени. Натисни „Запази базата“.'));
+  }, async candidate => {
+    if (savingBase || !materialControlApi) throw Error('unavailable');
+    setBaseBusy(true);
+    setBaseStatus(t('Записване в базата…'));
+    try {
+      const result = await materialControlApi.save(candidate);
+      setBaseStatus(t('Промените са успешно записани в базата.'));
+      return result;
+    } catch (error) {
+      setBaseStatus(t(error.code === 'material-base-conflict' || error.message === 'material-base-conflict'
+        ? 'Базата е променена в друг прозорец. Откажи редакцията и зареди базата отново.'
+        : 'Записът не е потвърден. Опитай отново.'), true);
+      throw error;
+    } finally { setBaseBusy(false); }
+  });
+  materials.dialog.addEventListener('cancel', async event => {
+    if (savingBase || baseEditor.isPending()) { event.preventDefault(); return; }
+    if (!baseEditor.isDirty()) return;
+    event.preventDefault();
+    if (await nedConfirmAction('Има незаписани промени в материалната база. Да ги отхвърля ли?')) {
+      // Reload the confirmed catalog before closing, rather than silently
+      // leaving a dirty copy that could be accidentally saved later.
+      try {
+        await materialControlApi.activate(baseEditor.id, true, true);
+        materials.dialog.close();
+      } catch (error) { setBaseStatus(error.message, true); }
+    }
   });
   function showBasePreview(base) {
     basePreview.hidden = !base;
@@ -275,17 +310,8 @@ export function installPilotPanels({renderMaterials, renderReport, transportCont
       }
     });
     const save = textAction(t('Запази базата'), 'save', async () => {
-      save.disabled = create.disabled = true;
-      try {
-        const result = await api.save({id: baseEditor.id, data: baseEditor.getData()});
-        setActiveBase(result.id, result.name);
-        showBasePreview(result);
-        setBaseStatus('Базата „' + result.name + '“ е записана.');
-      } catch (error) {
-        setBaseStatus(error.message, true);
-      } finally {
-        save.disabled = create.disabled = false;
-      }
+      if (savingBase || !baseEditor.id) return;
+      try { await baseEditor.save(); } catch { /* shared save path displays the error */ }
     });
     const rename = textAction(t('Преименувай'), 'edit', async () => {
       const current = baseSelect.dataset.activeName;
@@ -336,6 +362,7 @@ export function installPilotPanels({renderMaterials, renderReport, transportCont
     });
     baseActions.append(create, save, rename, remove);
     baseSelect.onchange = async () => {
+      if (savingBase || baseEditor.isPending()) { baseSelect.value = baseEditor.id; return; }
       const requested = baseSelect.value;
       if (!requested) return;
       if (baseEditor.isDirty() && !await nedConfirmAction('Има незаписани промени в материалната база. Да ги отхвърля ли?')) {
