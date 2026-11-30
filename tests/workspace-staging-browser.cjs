@@ -462,7 +462,11 @@ const path = require('node:path');
     await page.setViewportSize({width: 390, height: 820});
     assert.ok((await transport2d.boundingBox()).y > (await transport3d.boundingBox()).y);
     await page.setViewportSize({width: 1400, height: 900});
-    await reports.getByRole('heading', {name: 'Тегло на текущия товар'}).waitFor();
+    const loadDimensions = reports.locator('.transportVisual .transportDimensions');
+    await loadDimensions.getByText(/Свободна височина/).waitFor();
+    assert.match(await reports.locator('.transportSummary strong').textContent(), /Товари: \d+ \((?:.*кг.*|липсват данни)\) · Подредени:/);
+    assert.match(await reports.getByRole('combobox', {name: 'Товар', exact: true}).locator('option').first().textContent(),
+      /бр\. · (?:.*кг.*|липсват данни)/);
     assert.equal(await reports.getByLabel('Максимална височина (мм)').inputValue(), '800');
     assert.equal(await reports.getByLabel('Минимална опора').inputValue(), '0.8');
 
@@ -856,7 +860,7 @@ const path = require('node:path');
     await page.locator('#reportsMenu summary').click();
     await page.getByRole('menuitem', {name: 'Transport layout', exact: true}).click();
     await englishReports.getByLabel('Maximum height (mm)').waitFor();
-    await englishReports.getByRole('heading', {name: 'Current load weight'}).waitFor();
+    await englishReports.locator('.transportSummary').getByText(/Loads: \d+ \((?:.*kg.*|data unavailable)\)/).waitFor();
     await englishReports.getByRole('button', {name: 'Close window'}).click();
     await settingsButton.click();
     await page.getByRole('dialog', {name: 'Settings', exact: true}).getByRole('button', {name: 'Sign out', exact: true}).click();

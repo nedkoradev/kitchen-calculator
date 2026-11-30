@@ -59,8 +59,8 @@ export function panelsFor(context, include, liveCatalog) {
   });
 }
 
-function weightLabel(parts) {
-  const knownWeights = parts.map(panel => panel.kg).filter(Number.isFinite);
+function weightLabel(parts, weights) {
+  const knownWeights = parts.map(panel => weights.get(panel.id)).filter(Number.isFinite);
   const known = knownWeights.length;
   const kg = knownWeights.reduce((total, weight) => total + weight, 0);
   return known ? '~' + new Intl.NumberFormat(document.documentElement.lang === 'en' ? 'en-GB' : 'bg-BG', {maximumFractionDigits: 2}).format(kg) +
@@ -114,17 +114,15 @@ export function createTransportReport(includeInCut, loadCatalog) {
   svg.setAttribute('viewBox', '0 0 650 400');
   svg.setAttribute('role', 'img');
   const dimensions = node('p');
-  const weight = node('section');
-  weight.className = 'transportLoadWeight';
-  const weightHeading = node('h3', 'Тегло на текущия товар');
-  const loadWeight = node('strong');
-  const projectWeight = node('p');
-  weight.append(weightHeading, loadWeight, projectWeight);
+  dimensions.className = 'transportDimensions';
+  const visual = node('div');
+  visual.className = 'transportVisual';
+  visual.append(host, dimensions);
   const rows = node('div');
   const bad = node('div');
   rows.className = bad.className = 'transportTable';
   const badHeading = node('h3', 'Извън габаритите');
-  left.append(host, dimensions, weight, rows);
+  left.append(visual, rows);
   right.append(svg, badHeading, bad);
   const note = node('p', 'Геометричната опора не гарантира устойчивост или товароносимост при транспорт.');
   note.className = 'projectHint';
@@ -175,25 +173,29 @@ export function createTransportReport(includeInCut, loadCatalog) {
       ? Math.max(...load.map(panel => panel[axis] + panel[dimension])) - Math.min(...load.map(panel => panel[axis]))
       : 0;
     const usedHeight = extent('z', 'h');
+    dimensions.hidden = !load.length;
     dimensions.textContent = [
       [t('Ширина'), extent('x', 'w'), area.w],
       [t('Дължина'), extent('y', 'd'), area.d],
       [t('Височина'), usedHeight, area.h],
     ].map(([name, used, limit]) => name + ': ' + used + ' / ' + limit + t(' мм')).join(' · ') +
       ' · ' + t('Свободна височина') + ': ' + (area.h - usedHeight) + t(' мм');
-    loadWeight.textContent = weightLabel(load.map(panel => ({kg: weights.get(panel.id)})));
-    projectWeight.textContent = t('Общо за детайлите: ') + weightLabel(panels.map(panel => ({kg: weights.get(panel.id)})));
     rows.replaceChildren(table(load, true));
   }
 
-  function render(resetCamera = true) {
+  function renderSummary() {
     const selectedLoad = loadPicker.value;
     loadPicker.replaceChildren(...(result?.bins ?? []).map((load, index) =>
-      new Option(t('Товар ') + (index + 1) + ' · ' + load.length + t(' бр.'), index)));
+      new Option(t('Товар ') + (index + 1) + ' · ' + load.length + t(' бр.') + ' · ' + weightLabel(load, weights), index)));
     if (Number(selectedLoad) < loadPicker.options.length) loadPicker.value = selectedLoad || '0';
     loadPicker.disabled = loadPicker.options.length === 0;
-    total.textContent = result ? t('Товари: ') + result.bins.length + t(' · Подредени: ') +
-      result.bins.reduce((sum, load) => sum + load.length, 0) + ' · ' + t('Извън габаритите') + ': ' + result.bad.length : '';
+    const placed = result?.bins.flat() ?? [];
+    total.textContent = result ? t('Товари: ') + result.bins.length + ' (' + weightLabel(placed, weights) + ')' +
+      t(' · Подредени: ') + placed.length + ' · ' + t('Извън габаритите') + ': ' + result.bad.length : '';
+  }
+
+  function render(resetCamera = true) {
+    renderSummary();
     bad.replaceChildren(table(result?.bad ?? [], false));
     renderLoad(resetCamera);
     renderStatus();
@@ -267,7 +269,6 @@ export function createTransportReport(includeInCut, loadCatalog) {
     translateMarkup(form);
     translateMarkup(left.querySelector('label'), {includeOptions: false});
     translateMarkup(right.querySelector('label'), {includeOptions: false});
-    translateMarkup(weightHeading);
     translateMarkup(badHeading);
     note.textContent = t('Геометричната опора не гарантира устойчивост или товароносимост при транспорт.');
     view?.localize();
@@ -295,7 +296,7 @@ export function createTransportReport(includeInCut, loadCatalog) {
     void loadCatalog?.(context.snapshot.materials.activeBase).then(catalog => {
       if (!catalog || ticket !== catalogRequest || root.hidden) return;
       weights = new Map(panelsFor(context, includeInCut, catalog).map(panel => [panel.id, panel.kg]));
-      renderLoad(false);
+      renderSummary();
     }).catch(() => {});
   }, hide() {
     root.hidden = true;
