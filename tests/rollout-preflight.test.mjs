@@ -11,6 +11,7 @@ import {createGoogleAccountChoiceProvider} from '../release-candidate/google-acc
 
 import {betterPlan, mergeLoads, solveTransport, supportRatio} from '../release-candidate/transport-lab.mjs';
 import {labPanels} from './fixtures/transport-lab-v016.mjs';
+import {solveReference} from './fixtures/transport-lab-v016-reference.mjs';
 
 const repositoryFile = path => readFile(new URL('../' + path, import.meta.url), 'utf8');
 
@@ -47,16 +48,26 @@ function assertArrangement(result, panels, area) {
   }
 }
 
-test('Transport Lab v0.16 sample keeps 66 allowable panels in one intensive load', (test) => {
+test('Transport Lab standard and intensive modes meet or beat the pinned Mini Tools reference', (test) => {
+  const referenceStart = performance.now();
+  const reference = solveReference(labPanels.map(({a, b, h}) => [a, b, h, 1]),
+    transportArea.w, transportArea.d, transportArea.h, 12, transportArea.support);
+  const referenceMs = performance.now() - referenceStart;
+  assert.deepEqual(reference.bins.map(load => load.length), [60, 6]);
+  assert.equal(reference.bad.length, 7);
   const start = performance.now();
   const fast = solveTransport(labPanels, transportArea);
   const fastMs = performance.now() - start;
   const deepStart = performance.now();
   const deep = solveTransport(labPanels, transportArea, true);
-  test.diagnostic('Transport Lab sample: fast ' + fastMs.toFixed(0) +
+  test.diagnostic('Transport Lab sample: reference ' + referenceMs.toFixed(0) + ' ms, standard ' + fastMs.toFixed(0) +
     ' ms, intensive ' + (performance.now() - deepStart).toFixed(0) + ' ms');
   assertArrangement(fast, labPanels, transportArea);
   assertArrangement(deep, labPanels, transportArea);
+  assert.ok(!betterPlan(reference, fast));
+  assert.deepEqual(fast.bins.map(load => load.length), [66]);
+  assert.deepEqual(fast.bad.map(panel => panel.id), reference.bad.map(panel => String(panel.id)));
+  assert.ok(fast.height <= 621);
   assert.equal(deep.bins.length, 1);
   assert.equal(deep.bins[0].length, 66);
   assert.equal(deep.bad.length, 7);
