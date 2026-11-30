@@ -17,7 +17,7 @@ export function supportRatio(x, y, w, d, z, supports) {
   return area / (w * d);
 }
 
-function layeredSearch(good, {w: W, d: D, h: H, support: S, rotate}, attempts, wide, priority = new Set()) {
+function layeredSearch(good, {w: W, d: D, h: H, support: S, rotate}, attempts, wide, {priority = new Set(), start = 0, target = null} = {}) {
   let best = null;
   let seed = 91;
   function rnd() {
@@ -36,6 +36,8 @@ function layeredSearch(good, {w: W, d: D, h: H, support: S, rotate}, attempts, w
     let weights = new Map(
       good.map((q) => [q.id, t === 0 ? 1 : Math.exp((rnd() - 0.5) * (wide ? 2.5 : 0.6))]),
     );
+    // Advance the seed through skipped attempts so resumed searches use the same sequence.
+    if (t < start) continue;
     while (rem.length) {
       let bin = [];
       while (rem.length) {
@@ -136,7 +138,7 @@ function layeredSearch(good, {w: W, d: D, h: H, support: S, rotate}, attempts, w
       (bins.length === best.bins.length && height < best.height)
     )
       best = {bins, height};
-    if (!wide && bins.length === 1) break;
+    if ((!wide && bins.length === 1) || bins.length === target) break;
   }
   return best;
 }
@@ -273,12 +275,25 @@ export function solveTransport(panels, area, deep = false) {
   if (!good.length) return {bins: [], bad, height: 0};
   const finish = result => compact(mergeLoads(result, area), area);
   const layer = layeredSearch(good, area, deep ? 12 : 2, false);
-  const wide = layeredSearch(good, area, deep ? 100 : 2, true);
+  const standardWideAttempts = 8;
+  const intensiveWideAttempts = 100;
+  const wide = layeredSearch(good, area, deep ? intensiveWideAttempts : standardWideAttempts, true);
   let best = finish(betterPlan(wide, layer) ? wide : layer);
   if (best.bins.length > 1) {
     const priority = new Set(best.bins.at(-1).map(part => part.id));
-    const alternative = finish(layeredSearch(good, area, deep ? 12 : 2, true, priority));
+    const alternative = finish(layeredSearch(good, area, deep ? 12 : 2, true, {priority}));
     if (betterPlan(alternative, best)) best = alternative;
+  }
+  if (!deep) {
+    // A volume lower bound allows the standard button to stop as soon as the
+    // extra seeded attempts reach a provably minimal number of loads.
+    const volume = good.reduce((sum, panel) => sum + panel.a * panel.b * panel.h, 0);
+    const target = Math.ceil(volume / (area.w * area.d * area.h));
+    if (best.bins.length > target) {
+      const extra = finish(layeredSearch(good, area, intensiveWideAttempts, true,
+        {start: standardWideAttempts, target}));
+      if (betterPlan(extra, best)) best = extra;
+    }
   }
   return {...best, bad};
 }
