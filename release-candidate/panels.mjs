@@ -224,6 +224,7 @@ export function installPilotPanels({renderMaterials, renderReport, transportCont
   function setBaseStatus(message, isError = false) {
     baseStatus.textContent = message;
     baseStatus.classList.toggle('pilotError', isError);
+    baseStatus.classList.toggle('pilotSuccess', !isError && message === t('Промените са успешно записани в базата.'));
   }
   function setBaseOptions(result = {}) {
     const items = Array.isArray(result.items) ? result.items : [];
