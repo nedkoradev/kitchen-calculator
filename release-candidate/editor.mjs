@@ -711,6 +711,7 @@ export function mountWorkspaceEditor(editor, {store, drafts, profiles, initialSc
     activeMaterialBaseId = '';
     activeMaterialBaseName = '';
     panels?.setActiveMaterialBase?.('', '');
+    panels?.showMaterialBasePreview?.(null);
     panels?.setMaterialBases?.({items: [], defaultBaseId: ''});
     window.dispatchEvent(new CustomEvent('kitchen-project-auth', {
       detail: {uid: scope.ownerUid, actorUid: scope.actorUid, role: base.role, email, sharingAuth: 'ready', scope},
