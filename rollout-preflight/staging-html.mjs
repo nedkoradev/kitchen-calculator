@@ -110,7 +110,23 @@ function buildPreview(source, {enabled, settings}) {
   html = html.replace(attachDraftMenu, '');
   const toolbarReady = 'installResponsiveWorkspace({openProperties,getSelection:()=>!!customParts.find(p=>p.key===selected)});';
   if (html.split(toolbarReady).length !== 2) throw new Error('Expected one v3 toolbar layout seam');
-  html = html.replace(toolbarReady, toolbarReady + '\n  $(\'shellTools\').append($(\'shellBottomTools\'));');
+  html = html.replace(toolbarReady, toolbarReady + `
+    $('shellTools').append($('shellBottomTools'));
+    // Reparent only the existing v3 toolbar; never duplicate commands.
+    const verticalToolsQuery = matchMedia('(min-width:901px) and (pointer:fine)');
+    function layoutV3Toolbar() {
+      const tools = $('shellTools'), main = document.querySelector('main');
+      if (verticalToolsQuery.matches) {
+        main.prepend(tools);
+        document.body.classList.add('v3VerticalToolbar');
+      } else {
+        document.body.classList.remove('v3VerticalToolbar');
+        $('mobileWorkspaceBar').before(tools);
+      }
+    }
+    verticalToolsQuery.addEventListener('change', layoutV3Toolbar);
+    layoutV3Toolbar();
+  `);
   const shellReady = 'dockedInspector=installInspector(';
   if (html.split(shellReady).length !== 2) throw new Error('Expected one workspace shell localisation seam');
   html = html.replace(shellReady, `translateMarkup(document.getElementById('shellMenus'));

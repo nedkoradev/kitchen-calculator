@@ -867,3 +867,97 @@ body.ned-shell #shellTools > #shellBottomTools button:disabled { opacity: .45 !i
 .pilotMaterialBaseStatus.pilotSuccess { color: #17634b; font-weight: 600; }
 .pilotMaterialSaveStatus { color: #50637a; margin: 4px 0; }
 .pilotMaterialSaveStatus.pilotError { color: #8b2f40; font-weight: 600; }
+
+/* v3.0.50: reclaim the horizontal tool row on desktop. Keep the existing
+   DOM buttons, event handlers, group panel and mobile/touch layout. */
+@media (min-width: 901px) and (pointer: fine) {
+  html body.ned-shell.v3VerticalToolbar > main:not(.catalogMode) {
+    --v3-inspector-width: 187px;
+    --v3-outline-width: 280px;
+    grid-template-columns: 40px var(--v3-outline-width) minmax(0, 1fr) var(--v3-inspector-width) !important;
+    grid-template-rows: minmax(0, 1fr) !important;
+  }
+  html body.ned-shell.v3VerticalToolbar > main:not(.catalogMode) > #shellTools {
+    grid-column: 1;
+    grid-row: 1;
+    order: -1;
+    box-sizing: border-box;
+    flex-direction: column !important;
+    align-items: center !important;
+    justify-content: flex-start;
+    gap: 4px;
+    width: 40px;
+    min-width: 0;
+    min-height: 0;
+    height: 100%;
+    padding: 3px 1px;
+    border: 1px solid var(--nd-border);
+    border-radius: 5px;
+    overflow-x: hidden;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    scrollbar-width: thin;
+  }
+  html body.ned-shell.v3VerticalToolbar > main.catalogMode > #shellTools { display: none !important; }
+  html body.ned-shell.v3VerticalToolbar > main:not(.catalogMode) > #outlinePanel { grid-column: 2; grid-row: 1; min-height: 0 !important; }
+  html body.ned-shell.v3VerticalToolbar > main:not(.catalogMode) > .stage { grid-column: 3; grid-row: 1; }
+  html body.ned-shell.v3VerticalToolbar > main:not(.catalogMode) > #inspectorPanel { grid-column: 4; grid-row: 1; min-height: 0; overflow-x: auto; }
+  html body.ned-shell.v3VerticalToolbar #shellTools :is(#toolsPanel,#projectTools,.toolIcons,.rotateTools,.historyTools,#shellBottomTools,#viewControlsDock) {
+    flex-direction: column !important;
+    align-items: center !important;
+    justify-content: flex-start;
+    flex-wrap: nowrap !important;
+    width: auto !important;
+    min-width: 0 !important;
+    max-width: none !important;
+    min-height: 0 !important;
+    height: auto !important;
+    flex: none !important;
+    gap: 4px !important;
+    padding: 0 !important;
+    margin: 0 !important;
+    border: 0 !important;
+    overflow: visible !important;
+  }
+  html body.ned-shell.v3VerticalToolbar #shellTools > #shellBottomTools :is(.historyTools,#viewControlsDock) {
+    box-sizing: border-box;
+    align-items: center !important;
+    width: 100% !important;
+    border: 0 !important;
+    border-top: 1px solid var(--nd-border) !important;
+    padding: 4px 0 0 !important;
+  }
+  html body.ned-shell.v3VerticalToolbar #shellTools :is(#toolsPanel,#projectTools,#shellBottomTools) button:not([hidden]) {
+    box-sizing: border-box;
+    flex: none !important;
+    width: 28px !important;
+    min-width: 28px !important;
+    max-width: 28px !important;
+    height: 28px !important;
+    min-height: 28px !important;
+    max-height: 28px !important;
+    padding: 3px !important;
+  }
+  html body.ned-shell.v3VerticalToolbar #shellTools :is(#toolsPanel,#projectTools,#shellBottomTools) button :is(svg.actionSvg,img.nedPictureIcon) {
+    width: 16px !important;
+    min-width: 16px !important;
+    max-width: 16px !important;
+    height: 16px !important;
+    min-height: 16px !important;
+    max-height: 16px !important;
+    flex: 0 0 16px !important;
+  }
+  html body.ned-shell.v3VerticalToolbar #shellTools #shellBottomTools #nedDimensionsToggle {
+    font-size: 9px !important;
+    padding: 1px !important;
+  }
+  html body.ned-shell.v3VerticalToolbar #inspectorPanel #detailSettings { padding-inline: 4px !important; }
+  html body.ned-shell.v3VerticalToolbar #inspectorPanel [data-pane] { padding-inline: 6px; }
+  html body.ned-shell.v3VerticalToolbar #inspectorPanel :is(input, select, textarea) { box-sizing: border-box; }
+}
+@media (min-width: 901px) and (max-width: 1100px) and (pointer: fine) {
+  html body.ned-shell.v3VerticalToolbar > main:not(.catalogMode) {
+    --v3-inspector-width: 167px;
+    --v3-outline-width: 230px;
+  }
+}
