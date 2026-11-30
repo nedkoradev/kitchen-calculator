@@ -95,14 +95,19 @@ export function installProjectStructure(options) {
 
     let previousRows;
     let previousActive;
-    function renderParts() {
+    function renderParts(revealSelection = false) {
       if (!dialog.open || panelList.hidden) return;
       const {parts, partNames, selected} = options.getState();
       const ids = partLabelIndex(parts);
-      const filter = search.value.trim().toLowerCase();
-      const rows = parts.map(({key}) => ({key, label: ids.get(key), name: partNames[key] || '—'}))
-        .filter(({label, name}) => (label + ' ' + name).toLowerCase().includes(filter))
-        .sort((a, b) => labelOrder.compare(a.label, b.label));
+      const panels = parts.map(({key}) => ({key, label: ids.get(key), name: partNames[key] || '—'}));
+      let filter = search.value.trim().toLowerCase();
+      const matches = ({label, name}) => (label + ' ' + name).toLowerCase().includes(filter);
+      const selectedPanel = panels.find(({key}) => key === selected);
+      if (revealSelection && selected !== previousActive && selectedPanel && !matches(selectedPanel)) {
+        search.value = '';
+        filter = '';
+      }
+      const rows = panels.filter(matches).sort((a, b) => labelOrder.compare(a.label, b.label));
       const signature = JSON.stringify(rows);
       const changed = signature !== previousRows;
       if (changed) {
@@ -141,9 +146,12 @@ export function installProjectStructure(options) {
     }
     groups.onclick = () => setMode(false);
     details.onclick = () => setMode(true);
-    search.oninput = renderParts;
+    search.oninput = () => renderParts();
     for (const event of ['ned-selection-change', 'ned-document-change', 'ned-document-state']) {
-      window.addEventListener(event, () => { localizeTree(); renderParts(); });
+      window.addEventListener(event, () => {
+        localizeTree();
+        renderParts(event === 'ned-selection-change');
+      });
     }
     function localizeTree() {
       translateMarkup(tree, {descendants: false});
@@ -151,10 +159,7 @@ export function installProjectStructure(options) {
       if (hint) hint.textContent = t('Няма детайли. Добавете шкаф от библиотеката или нов детайл.');
       const hintText = 'Избира текущата външна група; детайлите се редактират отделно.';
       for (const button of tree.querySelectorAll('[data-tree-kind="group"]')) {
-        if (button.title === hintText || button.dataset.groupHint) {
-          button.dataset.groupHint = 'true';
-          button.title = t(hintText);
-        }
+        if (button.closest('li').parentElement.closest('details')) button.title = t(hintText);
       }
       translateMarkup(actions);
     }
