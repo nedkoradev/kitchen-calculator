@@ -12,6 +12,8 @@ import {createGoogleAccountChoiceProvider} from '../release-candidate/google-acc
 import {betterPlan, mergeLoads, solveTransport, supportRatio} from '../release-candidate/transport-lab.mjs';
 import {labPanels} from './fixtures/transport-lab-v016.mjs';
 
+const repositoryFile = path => readFile(new URL('../' + path, import.meta.url), 'utf8');
+
 const transportArea = {w: 1200, d: 800, h: 800, support: .8, rotate: true};
 
 function assertArrangement(result, panels, area) {
