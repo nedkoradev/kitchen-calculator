@@ -85,17 +85,17 @@ const path = require('node:path');
         download_url: stage.origin + '/materials/textures/staging-decor.png',
       }])}));
     await page.goto(stage.origin + '/', {waitUntil: 'domcontentloaded'});
-    const panel = page.getByRole('region', {name: 'Вход в локалния преглед'});
-    await panel.getByText('Локален тестов вход').waitFor();
+    const panel = page.locator('#staging-auth');
+    await panel.getByText('Local test sign-in').waitFor();
     await page.evaluate(() => { window.languageTestPage = true; });
-    await panel.getByRole('button', {name: 'English', exact: true}).click();
     await page.getByRole('button', {name: 'Sign in with Google', exact: true}).waitFor();
     assert.equal(await page.locator('html').getAttribute('lang'), 'en');
-    const englishWelcome = page.getByRole('dialog', {name: 'Welcome to NED-IQ'});
+    const englishWelcome = panel.getByRole('region', {name: 'Welcome to NED-IQ'});
     await englishWelcome.getByText('From concept to creation.', {exact: true}).waitFor();
     assert.deepEqual(await englishWelcome.locator('h3').allTextContents(),
       ['Design with freedom', 'Build your own library', 'Control every detail', 'Prepare for production', 'Optimize transportation', 'Work from anywhere']);
-    await englishWelcome.getByRole('button', {name: 'Let’s get started', exact: true}).waitFor();
+    assert.equal(await englishWelcome.getByRole('button').count(), 0);
+    assert.equal(await panel.getByRole('button', {name: 'Sign in with Google'}).isVisible(), true);
     await page.getByRole('button', {name: 'Български', exact: true}).click();
     await panel.getByText('Локален тестов вход').waitFor();
     assert.equal(await page.locator('html').getAttribute('lang'), 'bg');
@@ -111,16 +111,24 @@ const path = require('node:path');
       'The NED-IQ brand remains visible before sign-in');
     assert.equal(await page.evaluate(() => document.querySelector('main').inert), true);
     assert.equal(await page.getByLabel('Тестов профил').count(), 0);
-    const welcome = page.getByRole('dialog', {name: 'Добре дошли в NED-IQ'});
+    const welcome = panel.locator('#v3Welcome');
     await welcome.waitFor();
     assert.deepEqual(await welcome.locator('h3').allTextContents(),
       ['Проектирайте свободно', 'Изградете своя библиотека', 'Контролирайте всеки детайл', 'Подгответе производството', 'Оптимизирайте транспорта', 'Работете отвсякъде']);
     await welcome.getByText('От идеята до готовата мебел.', {exact: true}).waitFor();
-    await welcome.getByRole('button', {name: 'Да започваме', exact: true}).waitFor();
+    assert.equal(await welcome.getByRole('button').count(), 0);
+    for(const width of [390, 900, 1400]){
+      await page.setViewportSize({width,height:820});
+      const welcomeBounds = await welcome.boundingBox();
+      const googleBounds = await panel.getByRole('button', {name: 'Вход с Google'}).boundingBox();
+      assert.ok(welcomeBounds.y + welcomeBounds.height <= googleBounds.y);
+      assert.ok(googleBounds.y + googleBounds.height <= 820);
+    }
+    await page.setViewportSize({width:390,height:820});
     await welcome.getByRole('checkbox', {name: 'Показвай при стартиране'}).uncheck();
-    const welcomeBounds = await welcome.boundingBox();
-    const signInBounds = await panel.boundingBox();
-    assert.ok(welcomeBounds.y + welcomeBounds.height <= signInBounds.y);
+    await welcome.waitFor({state:'hidden'});
+    assert.equal(await page.evaluate(()=>localStorage.getItem('nedIQ.help.showAtStartup')), 'off');
+    assert.equal(await panel.getByRole('button', {name: 'Вход с Google'}).isVisible(), true);
     await panel.getByLabel('Имейл').fill('stage-pilot@fixture.invalid');
     await panel.getByLabel('Парола').fill('fixture-password');
     const signIn = page.waitForResponse(response => response.url().includes('accounts:signInWithPassword'));
