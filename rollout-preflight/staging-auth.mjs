@@ -35,6 +35,7 @@ export async function startStagingAuth({authOrigin, pilot, materialsReady, activ
   document.querySelector('main').before(panel);
   const form = panel.querySelector('form');
   const google = panel.querySelector('[data-google]');
+  google.classList.add('nedPrimaryButton');
   const logout = panel.querySelector('[data-logout]');
   for (const id of ['cloudLogin', 'cloudLogout']) document.getElementById(id).hidden = true;
   const status = panel.querySelector('[role=status]');
@@ -49,15 +50,6 @@ export async function startStagingAuth({authOrigin, pilot, materialsReady, activ
   let session;
   let signingOut = false;
   let welcomeShown = false;
-  // Keep the sign-in panel in place while its controls receive a click.
-  // The shared welcome otherwise dismisses on pointerdown and shifts the panel.
-  for (const type of ['pointerdown', 'focusin']) {
-    window.addEventListener(type, event => {
-      if (document.getElementById('welcomeDialog')?.open && panel.contains(event.target)) {
-        event.stopPropagation();
-      }
-    }, true);
-  }
   const language = installLanguageControl({
     report: message => { status.textContent = message; },
   });
@@ -122,8 +114,8 @@ export async function startStagingAuth({authOrigin, pilot, materialsReady, activ
       }
       return;
     }
-    const welcome = document.getElementById('welcomeDialog');
-    if (welcome?.open) welcome.close();
+    const welcome = panel.querySelector('#v3Welcome');
+    if (welcome) welcome.hidden = true;
     if (session) {
       if (session.uid !== user.uid) { lock(); location.reload(); }
       return;

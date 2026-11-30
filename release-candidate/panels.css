@@ -20,8 +20,10 @@ body[data-stage-auth="locked"] :is(
 }
 body[data-stage-auth="locked"] > #staging-auth {
   width: min(440px, calc(100vw - 32px));
-  margin: clamp(28px, 9dvh, 100px) auto;
-  padding: 24px;
+  margin: 12px auto;
+  flex: none;
+  box-sizing: border-box;
+  padding: 16px;
   display: flex;
   flex-direction: column;
   align-items: stretch;
@@ -31,24 +33,27 @@ body[data-stage-auth="locked"] > #staging-auth {
   background: #fff;
   box-shadow: 0 12px 38px #19334e18;
 }
-body.ned-shell[data-stage-auth="locked"]:has(> #welcomeDialog[open]) {
-  overflow-y: auto;
+body.ned-shell[data-stage-auth="locked"] { overflow-y: auto; }
+body.ned-shell[data-stage-auth="locked"] > :is(#shellMenus, #shellTools) { display: none !important; }
+body[data-stage-auth="locked"] > #staging-auth:has(> #v3Welcome:not([hidden])) {
+  width: min(720px, calc(100vw - 24px));
+  gap: 8px;
 }
-
-body.ned-shell[data-stage-auth="locked"] > #welcomeDialog[open] {
-  position: relative !important;
-  inset: auto !important;
-  margin: 12px auto 0 !important;
-  flex: none;
-  width: min(440px, calc(100vw - 32px));
-  max-height: clamp(180px, calc(100dvh - 220px), 460px);
+#v3Welcome { order: -2; min-width: 0; }
+#v3Welcome h2 { margin: 0 0 8px; font-size: 20px; color: #19334e; }
+.v3WelcomeBody { line-height: 1.35; max-height: 48dvh; overflow-y: auto; overscroll-behavior: contain; }
+.v3WelcomeBody > p { margin: 0 0 8px; }
+.v3WelcomeSections { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px 18px; margin: 10px 0; }
+.v3WelcomeSections h3 { display: flex; align-items: center; gap: 6px; font-size: 14px; margin: 0 0 3px; }
+.v3WelcomeSections .actionSvg { flex: none; width: 18px; height: 18px; }
+.v3WelcomeSections p { margin: 0; }
+.v3WelcomeFoot { padding-top: 4px; border-bottom: 1px solid #cbd7e5; }
+.v3WelcomeFoot label { display: flex; align-items: center; gap: 6px; margin: 0 0 6px; }
+body[data-stage-auth="locked"] > #staging-auth .v3LanguageChoice { align-self: flex-end; width: auto; min-width: 44px; }
+@media (max-width: 560px) {
+  .v3WelcomeSections { grid-template-columns: minmax(0, 1fr); gap: 8px; }
+  .v3WelcomeBody { max-height: 34dvh; }
 }
-
-body[data-stage-auth="locked"] > #welcomeDialog[open] + #staging-auth {
-  margin: 8px auto 16px;
-  flex: none;
-}
-
 body[data-stage-auth="locked"] > #staging-auth > [role="status"] {
   order: -1;
   font-size: 17px;

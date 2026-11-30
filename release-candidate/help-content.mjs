@@ -1,4 +1,25 @@
 // Help for the unified workspace. The legacy help stays in the shared default content.
+// Welcome copy is separate from the instructional quick guide.
+const welcomeSections = [
+  ['cabinet', 'Проектирайте свободно', 'Създавайте мебели и цялостни проекти в интерактивна 2D и 3D среда.', 'Design with freedom', 'Create furniture and complete projects in an interactive 2D and 3D workspace.'],
+  ['open', 'Изградете своя библиотека', 'Запазвайте модели в папки и ги използвайте в нови проекти.', 'Build your own library', 'Save models in folders and reuse them in new projects.'],
+  ['settings', 'Контролирайте всеки детайл', 'Управлявайте размери, материали, кантове и посока на фладера.', 'Control every detail', 'Manage dimensions, materials, edging and grain direction.'],
+  ['horizontal', 'Подгответе производството', 'Генерирайте списъци за разкрой, калкулации на разходите и файлове за експорт.', 'Prepare for production', 'Generate cut lists, cost estimates and export files.'],
+  ['group', 'Оптимизирайте транспорта', 'Планирайте компактно подреждане на детайлите за транспорт.', 'Optimize transportation', 'Plan compact arrangements of furniture components for transport.'],
+  ['home', 'Работете отвсякъде', 'Достъпвайте своите проекти, библиотеки и споделени работни бази онлайн.', 'Work from anywhere', 'Access your projects, libraries and shared workspaces online.'],
+];
+
+export function workspaceWelcome(language) {
+  const english = language === 'en';
+  return {
+    tagline: english ? 'From concept to creation.' : 'От идеята до готовата мебел.',
+    intro: english ? 'Your digital workspace for furniture design and production planning.' : 'Вашето дигитално пространство за проектиране и подготовка на мебели за производство.',
+    closing: english ? 'You create. NED-IQ takes care of the details.' : 'Вие създавате. NED-IQ се грижи за детайлите.',
+    sections: welcomeSections.map(([icon, title, description, enTitle, enDescription]) =>
+      [icon, english ? enTitle : title, english ? enDescription : description]),
+  };
+}
+
 const guide = [
   ['home', 'Работна база', 'Изберете лична или достъпна за Вас споделена база.', 'Workspace', 'Choose your personal workspace or a shared workspace you can access.'],
   ['cabinet', 'Проектиране', 'Създавайте мебели и цели проекти. Добавяйте шкафове, отделни детайли и уреди в работното пространство.', 'Design', 'Design furniture and complete projects. Add cabinets, individual panels and appliances to the workspace.'],

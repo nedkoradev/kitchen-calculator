@@ -1,6 +1,6 @@
 import {decorateAction} from '../icons.mjs';
 import {appStorage} from '../safe-storage.mjs';
-import {workspaceHelp} from './help-content.mjs';
+import {workspaceHelp, workspaceWelcome} from './help-content.mjs';
 import {onLanguageChange, t as text} from './i18n.mjs';
 
 const preference='nedIQ.help.showAtStartup';
@@ -78,12 +78,29 @@ function renderTopic(topic,heading=true){
 
 export function installHelp(){
  let {guide,topics}=workspaceHelp(document.documentElement.lang);
- const welcome=dialogFrame('welcomeDialog',text);
+ const welcome={
+  panel:element('section'), title:element('h2'), body:element('div'), footer:element('div')
+ };
+ welcome.panel.id='v3Welcome';
+ welcome.panel.hidden=true;
+ welcome.title.id='v3WelcomeTitle';
+ welcome.panel.setAttribute('aria-labelledby',welcome.title.id);
+ welcome.body.className='v3WelcomeBody';
+ welcome.footer.className='v3WelcomeFoot';
+ welcome.panel.append(welcome.title,welcome.body,welcome.footer);
  function renderWelcome(){
   welcome.title.textContent=text('Добре дошли в NED-IQ');
-  welcome.body.replaceChildren(element('p',text('Кратко ръководство за начало')));
-  renderQuick(welcome.body,guide);
-  welcome.body.append(element('p',text('Подробни инструкции в меню „Помощ“')));
+  const copy=workspaceWelcome(document.documentElement.lang);
+  const tagline=element('p');
+  tagline.append(element('strong',copy.tagline));
+  welcome.body.replaceChildren(tagline,element('p',copy.intro));
+  const sections=element('div');
+  sections.className='v3WelcomeSections';
+  renderQuick(sections,copy.sections);
+  welcome.body.append(sections);
+  const closing=element('p');
+  closing.append(element('strong',copy.closing));
+  welcome.body.append(closing,element('p',text('Подробни инструкции в меню „Помощ“')));
  }
  renderWelcome();
  let showAtStartup=appStorage.getItem(preference)!=='off';
@@ -97,15 +114,17 @@ export function installHelp(){
    showAtStartup=checkbox.checked;
    appStorage.setItem(preference,showAtStartup?'on':'off');
    for(const peer of preferences)peer.checked=showAtStartup;
+   if(!showAtStartup&&!welcome.panel.hidden){
+    welcome.panel.hidden=true;
+    welcome.panel.parentElement?.querySelector('[data-google]')?.focus();
+   }
   };
   preferences.push(checkbox);
   label.append(checkbox,text('Показвай при стартиране'));
   return label;
  }
  const preferenceLabel=startupPreference();
- const start=button(text('Започни работа'),()=>welcome.dialog.close());
- start.className='nedPrimaryButton';
- welcome.footer.append(preferenceLabel,start);
+ welcome.footer.append(preferenceLabel);
 
  const help=dialogFrame('helpDialog',text);
  const quickPreference=startupPreference();
@@ -141,22 +160,11 @@ export function installHelp(){
  const next=button(text('Следваща'),()=>turn(1));
  help.footer.append(previous,quickPreference,next);
 
- // The startup window leaves the workspace and sign-in available.
- function dismissOutside(event){
-  if(welcome.dialog.open&&!welcome.dialog.contains(event.target))welcome.dialog.close();
- }
- document.addEventListener('pointerdown',dismissOutside,true);
- document.addEventListener('focusin',dismissOutside);
- document.addEventListener('keydown',event=>{
-  if(event.key==='Escape'&&welcome.dialog.open&&!document.querySelector('dialog:modal')){
-   event.preventDefault();
-   welcome.dialog.close();
-  }
- },true);
  onLanguageChange(()=>{
   ({guide,topics}=workspaceHelp(document.documentElement.lang));
   titles=getTitles();
   renderWelcome();
+  for(const checkbox of preferences)checkbox.nextSibling.textContent=text('Показвай при стартиране');
   document.querySelectorAll('#helpMenu [role="menuitem"]').forEach((item,index)=>{
    item.textContent=titles[index];
   });
@@ -164,14 +172,14 @@ export function installHelp(){
  });
  return {
   items:titles.map((title,index)=>[title,()=>{
-   if(welcome.dialog.open)welcome.dialog.close();
    page=index;section=0;
    render();
    help.dialog.showModal();
    help.title.focus({preventScroll:true});
   }]),
-  showStartup(){
-   if(showAtStartup&&!document.querySelector('dialog[open]'))welcome.dialog.show();
+  showStartup(panel){
+   panel.prepend(welcome.panel);
+   welcome.panel.hidden=!showAtStartup;
   }
  };
 }
