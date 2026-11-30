@@ -206,13 +206,17 @@ const path = require('node:path');
         const rect = id => document.getElementById(id).getBoundingClientRect();
         return {toolbar: rect('shellTools').toJSON(), view: rect('view').toJSON(),
           undo: rect('undoStep').toJSON(), dimensions: rect('nedDimensionsToggle').toJSON(),
-          status: rect('integration-status').toJSON(), scrollWidth: document.documentElement.scrollWidth};
+          status: rect('integration-status').toJSON(), header: document.querySelector('header').getBoundingClientRect().toJSON(),
+          main: document.querySelector('main').getBoundingClientRect().toJSON(), viewportHeight: innerHeight,
+          scrollWidth: document.documentElement.scrollWidth};
       });
       assert.ok(geometry.toolbar.bottom <= geometry.view.top + 1);
       assert.ok(Math.abs(geometry.undo.top - geometry.dimensions.top) <= 2);
       assert.equal(geometry.undo.width, width > 900 ? 32 : 44);
       assert.equal(geometry.dimensions.width, width > 900 ? 32 : 44);
-      assert.ok(geometry.status.top >= geometry.view.bottom - 1);
+      assert.ok(geometry.status.top >= geometry.header.top && geometry.status.bottom <= geometry.header.bottom + 1);
+      assert.equal(geometry.status.width, 18);
+      assert.ok(geometry.main.bottom >= geometry.viewportHeight - 2, 'The scene uses the former footer height');
       assert.ok(geometry.scrollWidth <= width);
       await page.locator('#nedDimensionsToggle').scrollIntoViewIfNeeded();
       const last = await page.locator('#nedDimensionsToggle').boundingBox();
@@ -267,6 +271,8 @@ const path = require('node:path');
     assert.equal(await page.locator('#projectNewCabinet').getAttribute('title'), 'Нов шкаф');
     await page.locator('#projectAddHorizontal').click();
     await status.getByText(/Незаписани промени/).waitFor({timeout: 5000});
+    assert.equal(await status.getAttribute('data-state'), 'warning');
+    assert.match(await status.getAttribute('title'), /Незаписани промени/);
     const single = await draftDocument(1);
     assert.equal(single.parts.length, 1);
     assert.equal(single.parts[0].finish.material, 0);
@@ -629,6 +635,7 @@ const path = require('node:path');
     assert.equal(saved.revision, 1);
     assert.deepEqual(await (await savedJournal).json(), {result: null});
     await status.getByText(/Готово.*Обекти от пилота/).waitFor();
+    assert.equal(await status.getAttribute('data-state'), 'ready');
     const persisted = (await backend.db.doc('workspace_v3/stage-pilot/documents/' + saved.id).get()).data();
     assert.deepEqual(persisted.parts, combined.parts);
     assert.deepEqual(persisted.groups, combined.groups);
@@ -749,22 +756,30 @@ const path = require('node:path');
     assert.equal(await baseEditorDialog.locator('#materialPhotoUpload').getAttribute('type'), 'file');
     await colorPicker.fill('#2468ac');
     await baseEditorDialog.getByRole('textbox', {name: 'Материал'}).fill('B плоскост редакция');
-    await baseEditorDialog.getByRole('button', {name: 'Запази', exact: true}).click();
+    const price = baseEditorDialog.getByRole('spinbutton', {name: 'Цена цял лист (€)', exact: true});
+    await price.fill('85');
+    const rejectSave = async route => {
+      if (route.request().postDataJSON()?.operation === 'materialBaseSave') {
+        return route.fulfill({status: 200, contentType: 'application/json', body: JSON.stringify({error: {code: 'unavailable'}})});
+      }
+      return route.fallback();
+    };
+    await page.route('**/staging-api', rejectSave);
+    await baseEditorDialog.getByRole('button', {name: 'Запази в базата', exact: true}).click();
+    await baseEditorDialog.getByText('Записът не е потвърден. Опитай отново.', {exact: true}).waitFor();
+    assert.equal(await price.inputValue(), '85');
+    assert.equal((await backend.db.doc('users/stage-pilot/materials/base_b').get()).data().pdcMaterials[0].fullPrice, 55);
+    await page.unroute('**/staging-api', rejectSave);
+    await baseEditorDialog.getByRole('button', {name: 'Запази в базата', exact: true}).click();
     await baseEditorDialog.waitFor({state: 'hidden'});
     assert.match(await selectedBaseTable.textContent(), /B плоскост редакция/);
     assert.equal(await selectedBaseTable.locator('img.pilotMaterialTextureThumb').count(), 0,
       'Choosing a color replaces the photo preview with the color swatch');
     assert.equal(await selectedBaseTable.locator('.pilotMaterialSwatch').count(), 1);
-    const beforeSave = (await backend.db.doc('users/stage-pilot/materials/base_b').get()).data().pdcMaterials[0];
-    assert.equal(beforeSave.name, 'B плоскост', 'Cloud base is unchanged until explicit save');
-    assert.equal(beforeSave.color, '#ddeeff');
-    assert.equal(beforeSave.textureUrl, 'materials/textures/staging-decor.png');
-    assert.deepEqual((await backend.db.doc('workspace_v3/stage-pilot/documents/' + fixture.id).get()).data().materials,
-      fixture.materials, 'Editing a base must not change the saved document');
-    await materials.getByRole('button', {name: 'Запази базата'}).click();
-    await page.waitForFunction(() => document.querySelector('.pilotMaterialBaseStatus')?.textContent.includes('е записана'));
+    await materials.getByText('Промените са успешно записани в базата.', {exact: true}).waitFor();
     let savedMaterial = (await backend.db.doc('users/stage-pilot/materials/base_b').get()).data().pdcMaterials[0];
     assert.equal(savedMaterial.name, 'B плоскост редакция');
+    assert.equal(savedMaterial.fullPrice, 85);
     assert.equal(savedMaterial.color, '#2468ac');
     assert.equal(savedMaterial.textureUrl, undefined);
     assert.equal(savedMaterial.url, 'https://supplier.example.test/b-board');
@@ -777,19 +792,32 @@ const path = require('node:path');
     const gallery = page.locator('dialog.materialEditDialog').filter({hasText: 'Избери снимка за фладер'});
     await gallery.getByRole('button', {name: 'staging-decor.png'}).click();
     await page.waitForFunction(() => document.querySelector('#materialPhotoStatus')?.textContent.includes('Снимката е проверена'));
-    await photoDialog.getByRole('button', {name: 'Запази', exact: true}).click();
+    await photoDialog.getByRole('button', {name: 'Запази в базата', exact: true}).click();
     await photoDialog.waitFor({state: 'hidden'});
     await selectedBaseTable.locator('img.pilotMaterialTextureThumb').waitFor();
-    assert.equal((await backend.db.doc('users/stage-pilot/materials/base_b').get()).data().pdcMaterials[0].textureUrl,
-      undefined, 'Choosing a photo does not save the cloud catalog until explicitly requested');
-    await materials.getByRole('button', {name: 'Запази базата'}).click();
-    await page.waitForFunction(() => document.querySelector('.pilotMaterialBaseStatus')?.textContent.includes('е записана'));
+    await materials.getByText('Промените са успешно записани в базата.', {exact: true}).waitFor();
     savedMaterial = (await backend.db.doc('users/stage-pilot/materials/base_b').get()).data().pdcMaterials[0];
     assert.equal(savedMaterial.textureUrl, 'materials/textures/staging-decor.png');
     assert.equal(savedMaterial.color, '#2468ac');
     assert.ok(!JSON.stringify(savedMaterial).includes('blob:'));
     assert.deepEqual((await backend.db.doc('workspace_v3/stage-pilot/documents/' + fixture.id).get()).data().materials,
       fixture.materials);
+    // Add and delete a real material through the same acknowledged save path.
+    await selectedBaseTable.getByRole('button', {name: 'Нов материал', exact: true}).click();
+    const addMaterial = page.getByRole('dialog', {name: 'Нов материал', exact: true});
+    await addMaterial.getByRole('textbox', {name: 'Материал', exact: true}).fill('Тестов материал');
+    await addMaterial.getByRole('button', {name: 'Запази в базата', exact: true}).click();
+    await addMaterial.waitFor({state: 'hidden'});
+    assert.equal((await backend.db.doc('users/stage-pilot/materials/base_b').get()).data().pdcMaterials.length, 2);
+    await selectedBaseTable.getByRole('row').filter({hasText: 'Тестов материал'}).getByRole('button', {name: 'Изтрий', exact: true}).click();
+    await page.getByRole('dialog', {name: 'Потвърждение за изтриване', exact: true}).getByRole('button', {name: 'Изтрий', exact: true}).click();
+    await selectedBaseTable.getByRole('row').filter({hasText: 'Тестов материал'}).waitFor({state: 'hidden'});
+    assert.equal((await backend.db.doc('users/stage-pilot/materials/base_b').get()).data().pdcMaterials.length, 1);
+    const servicePrice = materials.getByRole('spinbutton', {name: 'Цена за cutStart', exact: true});
+    await servicePrice.fill('4');
+    await servicePrice.press('Tab');
+    await materials.getByText('Промените са успешно записани в базата.', {exact: true}).waitFor();
+    assert.equal((await backend.db.doc('users/stage-pilot/materials/base_b').get()).data().servicePrices.cutStart, 4);
     await materials.getByLabel('Активна материална база').selectOption('base_a');
     await page.waitForFunction(() => document.querySelector('.pilotMaterialPreviewSection')?.textContent.includes('A плоскост'));
     assert.equal(await materials.locator('.pilotMaterialPreviewSection').first().textContent().then(v => v.includes('B плоскост редакция')), false);
@@ -814,7 +842,7 @@ const path = require('node:path');
     await createDialog.getByRole('button', {name: 'Създай', exact: true}).click();
     await page.waitForFunction(() => document.querySelector('.pilotMaterialBaseStatus')?.textContent.includes('Създадена е база'));
     await materials.getByRole('button', {name: 'Запази базата', exact: true}).click();
-    await page.waitForFunction(() => document.querySelector('.pilotMaterialBaseStatus')?.textContent.includes('е записана'));
+    await materials.getByText('Промените са успешно записани в базата.', {exact: true}).waitFor();
     const cRows = await Promise.all((await backend.db.collection('users/stage-pilot/materials').listDocuments()).map(ref => ref.get()));
     assert.equal(cRows.some(row => row.exists && row.data().name === 'База C'), true);
     await materials.getByRole('button', {name: 'Изтрий базата', exact: true}).click();

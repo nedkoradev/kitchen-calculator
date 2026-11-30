@@ -67,11 +67,20 @@ export function mountWorkspaceEditor(editor, {store, drafts, profiles, initialSc
     select.value = initialScope.ownerUid;
     select.onchange = () => bridge.initialize(profiles.find(profile => profile.scope.ownerUid === select.value).scope);
   }
-  function report(failure) { status.textContent = t(failure.message); }
+  function setStatus(message, kind) {
+    status.textContent = message;
+    if (panels) {
+      status.dataset.state = kind;
+      status.title = message;
+    }
+  }
+  function report(failure) { setStatus(t(failure.message), 'error'); }
   const library = panels ? byId('navLibrary') : button(t('Обща библиотека'), () => { void openLibrary().catch(report); });
   if (panels) {
     panels.diagnostics.append(retry);
-    document.querySelector('main').after(status);
+    // Keep the live status, but give its former full-width row to the scene.
+    status.tabIndex = 0;
+    byId('documentHeading').after(status);
   } else {
     const controls = documentElement('nav', 'toolIcons');
     controls.setAttribute('aria-label', 'Интеграция NED-IQ');
@@ -92,9 +101,12 @@ export function mountWorkspaceEditor(editor, {store, drafts, profiles, initialSc
     const workspace = state.workspace;
     const message = state.confirmation ? t('Незаписани промени') : (state.error ? t(state.error.message) : null) ??
       (state.gate !== 'ready' ? state.gate : workspace?.dirty ? t('Незаписани промени') : t('Готово'));
-    status.textContent = [visualError ? t(visualError) : captureError ? t(captureError) : message, workspace?.document.name,
+    const kind = visualError || captureError || state.error ? 'error' :
+      state.busy || state.gate !== 'ready' ? 'busy' :
+      state.confirmation || workspace?.dirty || workspace?.draftStatus === 'restored' ? 'warning' : 'ready';
+    setStatus([visualError ? t(visualError) : captureError ? t(captureError) : message, workspace?.document.name,
       workspace?.draftStatus === 'restored' ? t('Възстановена чернова') : '',
-      workspace?.reconciledDocument ? t('Сверен запис') : ''].filter(Boolean).join(' · ');
+      workspace?.reconciledDocument ? t('Сверен запис') : ''].filter(Boolean).join(' · '), kind);
   }
 
   function render(state) {
@@ -119,7 +131,7 @@ export function mountWorkspaceEditor(editor, {store, drafts, profiles, initialSc
     }
     editor.title(workspace.document.name);
     if (visualError) {
-      status.textContent = visualError;
+      setStatus(t(visualError), 'error');
       document.querySelector('main').inert = true;
       library.disabled = true;
     }
@@ -375,17 +387,17 @@ export function mountWorkspaceEditor(editor, {store, drafts, profiles, initialSc
       });
       if (!name) throw Error('Операцията е отказана.');
     }
-    const result = await store.materialBaseSave({scope, id, name, data});
-    if (!sameMaterialScope(scope) && bridge.state.scope) throw Error('Профилът или базата са променени.');
+    if (!selected.catalogToken) throw Error('material-base-conflict');
+    const result = await store.materialBaseSave({scope, id, name, data, expectedCatalogToken: selected.catalogToken});
+    if (!sameMaterialScope(scope) || activeMaterialBaseId !== id) throw Error('Профилът или базата са променени.');
     activeMaterialBaseId = result.id;
     activeMaterialBaseName = result.name;
     updateInitialSceneForBase(result.data, result.name);
     if (!id) await setMaterialDefault(result.id);
     emitMaterial('material-saved', {uid: scope.ownerUid, id: result.id, name: result.name});
-    await refreshMaterialBases();
-    panels?.setActiveMaterialBase?.(result.id, result.name);
-    panels?.showMaterialBasePreview?.({id: result.id, name: result.name, data: result.data});
-    return {id: result.id, name: result.name, data: result.data};
+    // The catalog write has been acknowledged. A separate list refresh must
+    // not turn a successful write into an apparent failure.
+    return result;
   }
 
   async function createMaterialBase(name, data) {
@@ -399,7 +411,7 @@ export function mountWorkspaceEditor(editor, {store, drafts, profiles, initialSc
     await setMaterialDefault(result.id);
     emitMaterial('material-saved', {uid: scope.ownerUid, id: result.id, name: result.name});
     await refreshMaterialBases();
-    return {id: result.id, name: result.name, data: result.data};
+    return result;
   }
 
   async function renameMaterialBase(id, name) {
@@ -711,6 +723,7 @@ export function mountWorkspaceEditor(editor, {store, drafts, profiles, initialSc
     activeMaterialBaseId = '';
     activeMaterialBaseName = '';
     panels?.setActiveMaterialBase?.('', '');
+    panels?.showMaterialBasePreview?.(null);
     panels?.setMaterialBases?.({items: [], defaultBaseId: ''});
     window.dispatchEvent(new CustomEvent('kitchen-project-auth', {
       detail: {uid: scope.ownerUid, actorUid: scope.actorUid, role: base.role, email, sharingAuth: 'ready', scope},

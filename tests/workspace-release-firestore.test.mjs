@@ -249,6 +249,16 @@ test('public v3 shares library and materials using only current verified grants'
       data: {pdcMaterials: [{name: 'ПДЧ B2'}], edgeMaterials: [], backMaterials: [], worktops: [], servicePrices: {}},
     });
     assert.equal(saved.id, 'base_b');
+    const stale = await call(owner, 'materialBaseRead', {id: 'base_b'});
+    const guarded = await call(owner, 'materialBaseSave', {id: stale.id, name: stale.name,
+      data: {...stale.data, servicePrices: {cutStart: 2}}, expectedCatalogToken: stale.catalogToken});
+    assert.notEqual(guarded.catalogToken, stale.catalogToken);
+    await assert.rejects(call(owner, 'materialBaseSave', {id: stale.id, name: stale.name,
+      data: {...stale.data, servicePrices: {cutStart: 3}}, expectedCatalogToken: stale.catalogToken}),
+      {code: 'material-base-conflict'});
+    const retry = await call(owner, 'materialBaseSave', {id: stale.id, name: stale.name,
+      data: guarded.data, expectedCatalogToken: stale.catalogToken});
+    assert.equal(retry.catalogToken, guarded.catalogToken);
     assert.equal((await backend.db.doc('users/' + owner + '/materials/base_b').get()).data().pdcMaterials[0].name, 'ПДЧ B2');
     assert.equal((await call(owner, 'materialBaseRename', {id: 'base_b', name: 'База Beta'})).name, 'База Beta');
     await assert.rejects(call(owner, 'materialBaseSave', {name: 'База A', data: {}}),

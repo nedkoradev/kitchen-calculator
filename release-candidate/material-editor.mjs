@@ -76,15 +76,40 @@ function summary(section, material) {
 
 /**
  * v3-only editor for the selected cloud material base, independent from the
- * current workspace document's embedded catalog. Mutations stay in memory
- * until the explicit "Запази базата" action succeeds.
+ * current workspace document's embedded catalog. Explicit material actions
+ * commit a candidate only after the cloud acknowledges the selected base.
  */
-export function createPilotMaterialEditor(container, onDirty = () => {}) {
-  let selected = null, catalog = null, baseline = null;
+export function createPilotMaterialEditor(container, onDirty = () => {}, persist = async () => { throw Error('unavailable'); }) {
+  let selected = null, catalog = null, baseline = null, pending = false, generation = 0;
+  let formDirty = () => false;
   const dirty = () => catalog !== null && JSON.stringify(catalog) !== baseline;
   const announce = () => onDirty(dirty());
+  window.addEventListener('beforeunload', event => {
+    if (pending || dirty() || formDirty()) { event.preventDefault(); event.returnValue = ''; }
+  });
+  async function commit(candidate) {
+    if (pending || !selected?.id) throw Error('unavailable');
+    const epoch = generation;
+    const target = {...selected};
+    pending = true;
+    try {
+      const result = await persist({...target, data: structuredClone(candidate)});
+      if (epoch !== generation || result.id !== target.id) throw Error('material-base-conflict');
+      selected = {id: result.id, name: result.name, catalogToken: result.catalogToken};
+      catalog = cloneCatalog(result.data);
+      baseline = JSON.stringify(catalog);
+      render();
+      announce();
+      return result;
+    } finally { pending = false; }
+  }
+  const message = error => t(error.code === 'material-base-conflict' || error.message === 'material-base-conflict'
+    ? 'Базата е променена в друг прозорец. Откажи редакцията и зареди базата отново.'
+    : 'Записът не е потвърден. Опитай отново.');
 
   function openForm(section, index) {
+    if (pending) return;
+    const epoch = generation;
     const original = index === null ? {} : catalog[section.key][index];
     const draft = structuredClone(original);
     delete draft.weightThicknessMm;
@@ -133,14 +158,20 @@ export function createPilotMaterialEditor(container, onDirty = () => {}) {
     }
     form.prepend(appearance);
     const controls = element('div', 'materialActions');
-    const save = action(t('Запази'), () => {});
+    const save = action(t('Запази в базата'), () => {});
+    save.classList.add('nedPrimaryButton');
     save.type = 'submit';
     save.onclick = null;
     const initialInputs = () => JSON.stringify([...inputs].map(([key, input]) =>
       [key, input.type === 'checkbox' ? input.checked : input.value]));
     const startingInputs = initialInputs();
+    const startingPhoto = appearance.querySelector('#materialTextureUrl')?.value;
+    formDirty = () => popup.open && (initialInputs() !== startingInputs ||
+      appearance.querySelector('#materialTextureUrl')?.value !== startingPhoto ||
+      readPhoto() !== (validTextureUrl(original.textureUrl) || ''));
     const guardedClose = async () => {
-      if (initialInputs() !== startingInputs &&
+      if (pending) return;
+      if (formDirty() &&
           !await nedConfirmAction('Има незаписани промени. Да ги отхвърля ли?')) return;
       popup.close();
     };
@@ -151,9 +182,13 @@ export function createPilotMaterialEditor(container, onDirty = () => {}) {
     });
     controls.append(cancel, save);
     form.prepend(title);
-    form.append(controls);
-    form.onsubmit = event => {
+    const status = element('p', 'pilotMaterialSaveStatus');
+    status.setAttribute('role', 'status');
+    form.append(status, controls);
+    form.onsubmit = async event => {
       event.preventDefault();
+      if (pending) return;
+      if (epoch !== generation) { status.textContent = message(Error('material-base-conflict')); return; }
       for (const [key, , kind] of fields) {
         const input = inputs.get(key);
         if (kind === 'checkbox') {
@@ -182,14 +217,25 @@ export function createPilotMaterialEditor(container, onDirty = () => {}) {
         delete draft.textureUrl;
         delete draft.textureGrainDirection;
       }
-      if (index === null) catalog[section.key].push(draft);
-      else catalog[section.key][index] = draft;
-      popup.close();
-      render();
-      announce();
+      const candidate = cloneCatalog(catalog);
+      if (index === null) candidate[section.key].push(structuredClone(draft));
+      else candidate[section.key][index] = structuredClone(draft);
+      const controls = [...form.querySelectorAll('button,input,select,textarea')].filter(node => !node.disabled);
+      controls.forEach(node => { node.disabled = true; });
+      status.classList.remove('pilotError');
+      status.textContent = t('Записване в базата…');
+      try {
+        await commit(candidate);
+        popup.close();
+      } catch (error) {
+        status.classList.add('pilotError');
+        status.textContent = message(error);
+      } finally {
+        controls.forEach(node => { node.disabled = false; });
+      }
     };
     popup.append(form);
-    popup.onclose = () => popup.remove();
+    popup.onclose = () => { formDirty = () => false; popup.remove(); };
     document.body.append(popup);
     popup.showModal();
   }
@@ -202,7 +248,7 @@ export function createPilotMaterialEditor(container, onDirty = () => {}) {
     }
     container.append(element('h3', 'pilotMaterialPreviewTitle', selected.name));
     container.append(element('p', 'pilotMaterialEditorHint',
-      'Редактираш избраната материална база. Материалите на вече записаните проекти не се променят. Използвай „Запази базата“ за запис в облака.'));
+      t('Промените се записват в избраната база. Вече записаните проекти не се променят.')));
     for (const section of sections) {
       const block = element('section', 'pilotMaterialPreviewSection');
       block.append(element('h3', '', t(section.title)));
@@ -244,10 +290,12 @@ export function createPilotMaterialEditor(container, onDirty = () => {}) {
         commands.className = 'pilotMaterialRowActions';
         commands.append(action(t('Промени'), () => openForm(section, index)),
           action(t('Изтрий'), async () => {
-            if (!await nedConfirmDelete('Да изтрия ли материала „' + (item.name || t('Без име')) + '“ от тази база?')) return;
-            catalog[section.key].splice(index, 1);
-            render();
-            announce();
+            if (pending) return;
+            const epoch = generation;
+            if (!await nedConfirmDelete('Да изтрия ли материала „' + (item.name || t('Без име')) + '“ от тази база?') || pending || epoch !== generation) return;
+            const candidate = cloneCatalog(catalog);
+            candidate[section.key].splice(index, 1);
+            try { await commit(candidate); } catch { /* parent displays the failed write; retain original row */ }
           }));
       });
       if (!catalog[section.key].length) {
@@ -269,12 +317,13 @@ export function createPilotMaterialEditor(container, onDirty = () => {}) {
       input.step = 'any';
       input.value = value ?? '';
       input.setAttribute('aria-label', 'Цена за ' + key);
-      input.onchange = () => {
-        if (input.value === '') return;
+      input.onchange = async () => {
+        if (pending || input.value === '') { input.value = catalog.servicePrices[key] ?? ''; return; }
         const number = Number(input.value);
         if (!Number.isFinite(number) || number < 0) { input.value = value; return; }
         catalog.servicePrices[key] = number;
         announce();
+        try { await commit(catalog); } catch { /* keep the unsaved value for explicit retry */ }
       };
       label.append(input);
       services.append(label);
@@ -284,7 +333,8 @@ export function createPilotMaterialEditor(container, onDirty = () => {}) {
 
   return {
     setBase(base) {
-      selected = base ? {id: base.id, name: base.name} : null;
+      generation++;
+      selected = base ? {id: base.id, name: base.name, catalogToken: base.catalogToken} : null;
       catalog = base ? cloneCatalog(base.data) : null;
       baseline = catalog ? JSON.stringify(catalog) : null;
       render();
@@ -292,6 +342,8 @@ export function createPilotMaterialEditor(container, onDirty = () => {}) {
     },
     getData() { return catalog ? structuredClone(catalog) : null; },
     isDirty: dirty,
+    isPending: () => pending,
+    save: () => commit(catalog),
     markSaved(base) {
       this.setBase(base);
     },
