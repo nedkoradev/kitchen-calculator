@@ -91,6 +91,11 @@ const path = require('node:path');
     await panel.getByRole('button', {name: 'English', exact: true}).click();
     await page.getByRole('button', {name: 'Sign in with Google', exact: true}).waitFor();
     assert.equal(await page.locator('html').getAttribute('lang'), 'en');
+    const englishWelcome = page.getByRole('dialog', {name: 'Welcome to NED-IQ'});
+    await englishWelcome.getByText('From concept to creation.', {exact: true}).waitFor();
+    assert.deepEqual(await englishWelcome.locator('h3').allTextContents(),
+      ['Design with freedom', 'Build your own library', 'Control every detail', 'Prepare for production', 'Optimize transportation', 'Work from anywhere']);
+    await englishWelcome.getByRole('button', {name: 'Let’s get started', exact: true}).waitFor();
     await page.getByRole('button', {name: 'Български', exact: true}).click();
     await panel.getByText('Локален тестов вход').waitFor();
     assert.equal(await page.locator('html').getAttribute('lang'), 'bg');
@@ -109,7 +114,9 @@ const path = require('node:path');
     const welcome = page.getByRole('dialog', {name: 'Добре дошли в NED-IQ'});
     await welcome.waitFor();
     assert.deepEqual(await welcome.locator('h3').allTextContents(),
-      ['Работна база', 'Проектиране', 'Библиотека', 'Свойства и материали', 'Справки']);
+      ['Проектирайте свободно', 'Изградете своя библиотека', 'Контролирайте всеки детайл', 'Подгответе производството', 'Оптимизирайте транспорта', 'Работете отвсякъде']);
+    await welcome.getByText('От идеята до готовата мебел.', {exact: true}).waitFor();
+    await welcome.getByRole('button', {name: 'Да започваме', exact: true}).waitFor();
     await welcome.getByRole('checkbox', {name: 'Показвай при стартиране'}).uncheck();
     const welcomeBounds = await welcome.boundingBox();
     const signInBounds = await panel.boundingBox();
