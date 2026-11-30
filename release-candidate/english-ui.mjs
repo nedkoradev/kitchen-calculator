@@ -524,4 +524,6 @@ export const english = Object.freeze({
   "Оптимизацията не завърши. Опитайте отново.": "Optimisation did not finish. Try again.",
   "Въведете валидни размери на транспортния обем.": "Enter valid transport dimensions.",
   'Дължина': 'Length',
+  'товар': 'load',
+  'свободна': 'free',
 });
