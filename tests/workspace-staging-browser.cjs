@@ -206,13 +206,17 @@ const path = require('node:path');
         const rect = id => document.getElementById(id).getBoundingClientRect();
         return {toolbar: rect('shellTools').toJSON(), view: rect('view').toJSON(),
           undo: rect('undoStep').toJSON(), dimensions: rect('nedDimensionsToggle').toJSON(),
-          status: rect('integration-status').toJSON(), scrollWidth: document.documentElement.scrollWidth};
+          status: rect('integration-status').toJSON(), header: document.querySelector('header').getBoundingClientRect().toJSON(),
+          main: document.querySelector('main').getBoundingClientRect().toJSON(), viewportHeight: innerHeight,
+          scrollWidth: document.documentElement.scrollWidth};
       });
       assert.ok(geometry.toolbar.bottom <= geometry.view.top + 1);
       assert.ok(Math.abs(geometry.undo.top - geometry.dimensions.top) <= 2);
       assert.equal(geometry.undo.width, width > 900 ? 32 : 44);
       assert.equal(geometry.dimensions.width, width > 900 ? 32 : 44);
-      assert.ok(geometry.status.top >= geometry.view.bottom - 1);
+      assert.ok(geometry.status.top >= geometry.header.top && geometry.status.bottom <= geometry.header.bottom + 1);
+      assert.equal(geometry.status.width, 18);
+      assert.ok(geometry.main.bottom >= geometry.viewportHeight - 2, 'The scene uses the former footer height');
       assert.ok(geometry.scrollWidth <= width);
       await page.locator('#nedDimensionsToggle').scrollIntoViewIfNeeded();
       const last = await page.locator('#nedDimensionsToggle').boundingBox();
@@ -267,6 +271,8 @@ const path = require('node:path');
     assert.equal(await page.locator('#projectNewCabinet').getAttribute('title'), 'Нов шкаф');
     await page.locator('#projectAddHorizontal').click();
     await status.getByText(/Незаписани промени/).waitFor({timeout: 5000});
+    assert.equal(await status.getAttribute('data-state'), 'warning');
+    assert.match(await status.getAttribute('title'), /Незаписани промени/);
     const single = await draftDocument(1);
     assert.equal(single.parts.length, 1);
     assert.equal(single.parts[0].finish.material, 0);
@@ -629,6 +635,7 @@ const path = require('node:path');
     assert.equal(saved.revision, 1);
     assert.deepEqual(await (await savedJournal).json(), {result: null});
     await status.getByText(/Готово.*Обекти от пилота/).waitFor();
+    assert.equal(await status.getAttribute('data-state'), 'ready');
     const persisted = (await backend.db.doc('workspace_v3/stage-pilot/documents/' + saved.id).get()).data();
     assert.deepEqual(persisted.parts, combined.parts);
     assert.deepEqual(persisted.groups, combined.groups);
