@@ -130,9 +130,7 @@ function buildPreview(source, {enabled, settings}) {
     void import('./rollout-preflight/staging-auth.mjs').then(({startStagingAuth}) => startStagingAuth({
       ... ${JSON.stringify(settings).replaceAll('<', '\\u003c')}, materialsReady: stagingMaterialsReady, activate: () => activateMainNavigation('project'),
       showWelcome(signInPanel) {
-        const welcomeDialog = $('welcomeDialog');
-        signInPanel.before(welcomeDialog);
-        help.showStartup();
+        help.showStartup(signInPanel);
       },
       views: {
         renderMaterials: renderMaterialsPage,
