@@ -695,23 +695,27 @@ body.ned-shell #staging-auth :is(.publicAccountMenu > summary, .publicBaseChoice
   border: 1px solid var(--nd-border);
   background: #eef3f9;
 }
+.transportCanvas[data-transport-view="3d"] { position: relative; }
 .transportCanvas canvas { display: block; touch-action: none; }
 .transportTable { overflow-x: auto; }
 .transportTable table { width: 100%; border-collapse: collapse; }
 .transportTable th, .transportTable td { padding: 4px 6px; border: 1px solid var(--nd-border); }
 .transportTable td:first-child, .transportTable td:nth-child(2) { white-space: nowrap; }
 .transportReport > section > p, .transportReport > section > h3 { margin: 8px 0 4px; }
-.transportVisual { position: relative; }
-.transportDimensions {
+.transportDimensionOverlay {
   position: absolute;
-  inset: auto 8px 8px;
-  padding: 5px 8px;
-  margin: 0;
-  background: #fff;
-  border: 1px solid var(--nd-border);
-  border-radius: 4px;
-  font-size: 12px;
+  inset: 0;
+  width: 100%;
+  height: 100%;
   pointer-events: none;
+}
+.transportDimensionOverlay text {
+  font-size: 11px;
+  font-weight: 700;
+  paint-order: stroke;
+  stroke: #fff;
+  stroke-width: 4px;
+  stroke-linejoin: round;
 }
 @media (max-width: 720px) {
   .transportReport:not([hidden]) { grid-template-columns: minmax(0, 1fr); }

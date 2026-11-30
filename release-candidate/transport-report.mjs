@@ -113,16 +113,11 @@ export function createTransportReport(includeInCut, loadCatalog) {
   svg.classList.add('transportCanvas');
   svg.setAttribute('viewBox', '0 0 650 400');
   svg.setAttribute('role', 'img');
-  const dimensions = node('p');
-  dimensions.className = 'transportDimensions';
-  const visual = node('div');
-  visual.className = 'transportVisual';
-  visual.append(host, dimensions);
   const rows = node('div');
   const bad = node('div');
   rows.className = bad.className = 'transportTable';
   const badHeading = node('h3', 'Извън габаритите');
-  left.append(visual, rows);
+  left.append(host, rows);
   right.append(svg, badHeading, bad);
   const note = node('p', 'Геометричната опора не гарантира устойчивост или товароносимост при транспорт.');
   note.className = 'projectHint';
@@ -170,17 +165,6 @@ export function createTransportReport(includeInCut, loadCatalog) {
     layerPicker.disabled = !levels.length;
     if (resetCamera) view?.update(load, area);
     renderLayer();
-    const extent = (axis, dimension) => load.length
-      ? Math.max(...load.map(panel => panel[axis] + panel[dimension])) - Math.min(...load.map(panel => panel[axis]))
-      : 0;
-    const usedHeight = extent('z', 'h');
-    dimensions.hidden = !load.length;
-    dimensions.textContent = [
-      [t('Ширина'), extent('x', 'w'), area.w],
-      [t('Дължина'), extent('y', 'd'), area.d],
-      [t('Височина'), usedHeight, area.h],
-    ].map(([name, used, limit]) => name + ': ' + used + ' / ' + limit + t(' мм')).join(' · ') +
-      ' · ' + t('Свободна височина') + ': ' + (area.h - usedHeight) + t(' мм');
     rows.replaceChildren(table(load, true));
   }
 
