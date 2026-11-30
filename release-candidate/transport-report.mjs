@@ -130,6 +130,7 @@ export function createTransportReport(includeInCut, loadCatalog) {
 
   let view, worker, timer, result, contextKey, catalogRequest = 0;
   let panels = [];
+  const previousPlans = new Map();
   let weights = new Map();
   let area = getArea();
   let progress = 'Подготвяне на подредбата…';
@@ -242,12 +243,21 @@ export function createTransportReport(includeInCut, loadCatalog) {
       cancel();
       const improved = betterPlan(data.result, result);
       if (improved) result = data.result;
+      if (result.bins.length === 1) {
+        previousPlans.set(JSON.stringify(area), {area, bins: result.bins});
+        if (previousPlans.size > 8) previousPlans.delete(previousPlans.keys().next().value);
+      }
       elapsedMs = data.elapsedMs;
       progress = improved ? 'Готово' : 'Запазена е по-добрата подредба.';
       render(improved);
     };
     worker.onerror = () => { if (worker === current) fail(); };
-    worker.postMessage({panels, area, deep});
+    const previous = deep ? [...previousPlans.values()].filter(({area: prior}) =>
+      prior.w <= area.w && prior.d <= area.d && prior.h <= area.h &&
+      (prior.w < area.w || prior.d < area.d || prior.h < area.h) &&
+      prior.support >= area.support && (!prior.rotate || area.rotate))
+      .sort((a, b) => b.bins[0].length - a.bins[0].length)[0] : undefined;
+    worker.postMessage({panels, area, deep, previous});
   }
 
   form.onsubmit = event => { event.preventDefault(); run(); };
@@ -285,7 +295,9 @@ export function createTransportReport(includeInCut, loadCatalog) {
     }
     const nextKey = JSON.stringify([context.documentId, context.revision, context.scope]);
     if (contextKey !== nextKey) {
+      cancel();
       contextKey = nextKey;
+      previousPlans.clear();
       panels = panelsFor(context, includeInCut);
       weights = new Map(panels.map(panel => [panel.id, panel.kg]));
       result = null;
