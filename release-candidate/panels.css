@@ -739,3 +739,65 @@ body.ned-shell header #staging-auth .v3LanguageChoice {
 #projectCosts .oldStyleCosts .costGrandTotal td { background: #2b3e53; color: #fff; font-weight: 700; }
 #itemCostCategory,
 #itemCostAmount { display: block; width: 100%; }
+
+/* v3 unified toolbar: the existing controls retain their identities and events.
+   The single outer strip owns horizontal scrolling, including on touch. */
+body.ned-shell #shellTools {
+  flex-wrap: nowrap !important;
+  gap: 6px;
+  padding: 3px 6px;
+  overflow-x: auto;
+  overscroll-behavior-x: contain;
+}
+body.ned-shell #shellTools > #shellBottomTools {
+  flex: none;
+  gap: 6px;
+  padding: 0;
+  min-height: 0;
+  background: transparent;
+  border: 0;
+  overflow: visible;
+}
+body.ned-shell #shellTools > #shellBottomTools #shellViewTools {
+  flex: none !important;
+  overflow: visible !important;
+}
+body.ned-shell #shellTools > #shellBottomTools #viewControlsDock {
+  width: max-content !important;
+  padding: 0 0 0 6px !important;
+  flex: none !important;
+  justify-content: flex-start;
+}
+body.ned-shell #shellTools > #shellBottomTools .historyTools {
+  border-left: 1px solid var(--nd-border) !important;
+  padding-left: 6px !important;
+}
+body.ned-shell #shellTools > #shellBottomTools #viewControlsDock button {
+  border-color: #c5cfdb !important;
+}
+body.ned-shell #shellTools > #shellBottomTools button:disabled { opacity: .45 !important; }
+@media (min-width: 901px) and (pointer: fine) {
+  body.ned-shell #shellTools {
+    min-height: 0;
+    gap: 5px;
+  }
+  body.ned-shell #shellTools :is(#toolsPanel, #projectTools, #shellBottomTools) button:not([hidden]) {
+    box-sizing: border-box;
+    width: 32px !important;
+    min-width: 32px !important;
+    max-width: 32px !important;
+    height: 32px !important;
+    min-height: 32px !important;
+    padding: 5px !important;
+  }
+  body.ned-shell #shellTools :is(#toolsPanel, #projectTools, #shellBottomTools) button svg.actionSvg {
+    width: 18px !important;
+    height: 18px !important;
+    min-width: 18px !important;
+    min-height: 18px !important;
+    max-width: 18px !important;
+    max-height: 18px !important;
+    flex: 0 0 18px !important;
+  }
+  body.ned-shell #shellTools #shellBottomTools #nedDimensionsToggle { padding: 2px !important; font-size: 10px !important; }
+}
