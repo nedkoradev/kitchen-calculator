@@ -31,7 +31,7 @@ function buildPreview(source, {enabled, settings}) {
     throw new Error('Expected one v3 group-name visualization seam');
   }
   html = html.replace('<script type="module">',
-    '<script type="module">\nimport {v3GroupNameMap} from "./release-candidate/group-names.mjs";\nimport {localizeReport} from "./release-candidate/report-language.mjs";\nimport {onLanguageChange, preferredLanguage, t, translateMarkup} from "./release-candidate/i18n.mjs";\ntry { document.documentElement.lang = preferredLanguage(localStorage); } catch {}\ntranslateMarkup(document);');
+    '<script type="module">\nimport {costCategories, discardGroupProperties, extraCostRows, itemProperties, rotateGroupLocks, writeGroupProperties} from "./release-candidate/item-properties.mjs";\nimport {installExtraCostFields} from "./release-candidate/extra-cost-ui.mjs";\nimport {v3GroupNameMap} from "./release-candidate/group-names.mjs";\nimport {localizeReport} from "./release-candidate/report-language.mjs";\nimport {onLanguageChange, preferredLanguage, t, translateMarkup} from "./release-candidate/i18n.mjs";\ntry { document.documentElement.lang = preferredLanguage(localStorage); } catch {}\ntranslateMarkup(document);');
   html = html.replace('names:Object.fromEntries(projectInstances)',
     'names:Object.fromEntries(document.body.dataset.stageAuth ? v3GroupNameMap(customParts,Object.fromEntries(projectInstances)) : Object.fromEntries(projectInstances))');
   // The v3 report uses the same cutLayout values as XLSX. Keep the legacy
@@ -46,6 +46,55 @@ function buildPreview(source, {enabled, settings}) {
   ];
   for (const [original, replacement] of cutColumns) {
     if (html.split(original).length !== 2) throw new Error('Expected one cut report renderer seam');
+    html = html.replace(original, replacement);
+  }
+  // The v3 renderer adds item metadata and expense rows without changing legacy Pages.
+  const groupLocks = [
+    ["$('lock'+id).checked=isGroup?false:!!custom.locks?.[k];$('lock'+id).disabled=isGroup;$('part'+id).disabled=isGroup?false:!!custom.locks?.[k]",
+      "const locked=!!itemProperties(custom,isGroup).locks?.[k];$('lock'+id).checked=locked;$('lock'+id).disabled=false;$('part'+id).disabled=locked"],
+    ["if('whd'.includes(k))resizeGroupNumeric(members,k,n);",
+      "if('whd'.includes(k)){if(itemProperties(p,isGroup).locks?.[k]){updateEditor();return}resizeGroupNumeric(members,k,n);}"],
+    ["if(!p)return;p.locks??={};p.locks[k]=$('lock'+id).checked;$('part'+id).disabled=p.locks[k]",
+      "if(!p)return;rememberHistory();const locked=$('lock'+id).checked;if(p.assembly&&!singleMemberSelection){for(const member of customParts.filter(q=>q.assembly===p.assembly))writeGroupProperties(member,{locks:{...itemProperties(member,true).locks,[k]:locked}});}else{p.locks??={};p.locks[k]=locked;}$('part'+id).disabled=locked;syncGizmo()"],
+    ["  p.assembly=Array.isArray(p.assemblyStack)", "  discardGroupProperties(p);\n  p.assembly=Array.isArray(p.assemblyStack)"],
+    ["  delete clone.constructorCabinet;", "  delete clone.constructorCabinet;\n  if(!newAssembly)delete clone.groupProperties;"],
+    ["  if(p.locks){p.locks.w=ld;p.locks.d=lw}", "  if(p.locks){p.locks.w=ld;p.locks.d=lw}\n  if(members.length>1||p.assembly&&!singleMemberSelection)rotateGroupLocks(p);"],
+    ["   const marker=new THREE.Mesh(new THREE.SphereGeometry(13,", "   if(itemProperties(selectedPart,true).locks?.[{x:'w',y:'h',z:'d'}[axis]])continue;\n   const marker=new THREE.Mesh(new THREE.SphereGeometry(13,"],
+    [" for(const axis of ['x','y','z'])for(const sign of [-1,1]){\n  const point=new THREE.Vector3(axis==='x'?(sign<0?bounds.x.min",
+      " for(const axis of ['x','y','z'])for(const sign of [-1,1]){\n  if(itemProperties(p,true).locks?.[{x:'w',y:'h',z:'d'}[axis]])continue;\n  const point=new THREE.Vector3(axis==='x'?(sign<0?bounds.x.min"],
+  ];
+  const extraCosts = [
+    ["function updateEditor(){const current=customParts.find(p=>p.key===selected);const isGroup=!!(current?.assembly&&!singleMemberSelection);",
+      "let renderItemCost;\nfunction updateEditor(){const current=customParts.find(p=>p.key===selected);const isGroup=!!(current?.assembly&&!singleMemberSelection);renderItemCost?.(current,isGroup);"],
+    ["dockedInspector=installInspector(", `renderItemCost=installExtraCostFields(document.querySelector('#finishEditor [data-pane="general"]'),{
+      selection(){const part=customParts.find(p=>p.key===selected);
+        const group=!!(part?.assembly&&!singleMemberSelection);
+        return {part,group,members:group?customParts.filter(p=>p.assembly===part.assembly):[]};},
+      beforeEdit:rememberHistory,
+      changed(){build(false);updateSelection();}
+    });
+    dockedInspector=installInspector(`],
+    [" costRows.push(['ОБЩА СУМА','','','','','',money(sheetTotal+edgeTotalCost+cutting+edging)]);", ` const itemCosts=extraCostRows(context,labelIndex);
+     const itemNameRows=new Set();
+     for(const [category,title] of Object.entries(costCategories)){
+       const entries=itemCosts.filter(row=>row.category===category);
+       if(!entries.length)continue;
+       costRows.push([title,'','','','','','']);
+       for(const {name,cents} of entries){
+         itemNameRows.add(costRows.length);
+         costRows.push([name,'—','—','—','—','—',money(cents/100)]);
+       }
+     }
+     const additionalCost=itemCosts.reduce((sum,row)=>sum+row.cents,0)/100;
+     costRows.push(['ОБЩА СУМА','','','','','',money(sheetTotal+edgeTotalCost+cutting+edging+additionalCost)]);`],
+    [" costTable.classList.add('oldStyleCosts');cost.append(costTable);",
+      " costTable.classList.add('oldStyleCosts');cost.append(costTable);for(const index of itemNameRows)costTable.tBodies[0].rows[index].dataset.userLabel='';"],
+    ["for(const tr of costTable.rows){const name=", "for(const tr of costTable.rows){const name=tr.hasAttribute('data-user-label')?'':"],
+    ["if(['Кантове','Услуги'].includes(name)){", "if(['Кантове','Услуги','Обков','Уреди'].includes(name)&&!tr.cells[1].textContent){"],
+    [" Не включва обков.", ""],
+  ];
+  for (const [original, replacement] of [...groupLocks, ...extraCosts]) {
+    if (html.split(original).length !== 2) throw new Error('Expected one v3 item properties renderer seam: ' + original.slice(0, 60));
     html = html.replace(original, replacement);
   }
   const css = '<link rel="stylesheet" href="./release-candidate/panels.css">';

@@ -95,7 +95,7 @@ const workspaceRegions = [
   '#pilotMaterials .pilotMaterialBaseActions', '#pilotMaterials .pilotMaterialBaseField',
   '#pilotMaterials .pilotMaterialBaseStatus', '#pilotLibrary .pilotLibraryManage',
   '#pilotLibrary .pilotLibraryContext', '#newCabinetDialog', '#sharingDialog',
-  '#propertiesDialog', '#fileDialog', '#nedSpaceDialog', '#nedPhotosDialog',
+  '#propertiesDialog', '#inspectorPanel', '#fileDialog', '#nedSpaceDialog', '#nedPhotosDialog',
   '#parametersDialog', '#newCabinetDialog .generatorHint', '#storageStatus', '#nedMaterialSaveToast', '#projectFeedback',
   '#welcomeDialog footer label', '#helpDialog footer label', '#welcomeDialog .dialogFoot button',
   '#helpDialog .dialogFoot button', '#welcomeDialog .dialogFoot label', '#helpDialog .dialogFoot label',
@@ -128,7 +128,7 @@ function updateWorkspaceLabels() {
       textSources.set(node, source);
     }
   }
-  for (const option of document.querySelectorAll('#newCabinet-type option, #newCabinet-top option, #newCabinet-doors option, .pilotSaveFolderForm select option[value=""], .pilotSaveFolderForm select option[value="system:projects"]')) {
+  for (const option of document.querySelectorAll('#newCabinet-type option, #newCabinet-top option, #newCabinet-doors option, .pilotSaveFolderForm select option[value=""], .pilotSaveFolderForm select option[value="system:projects"], #itemCostCategory option')) {
     translateMarkup(option);
   }
 }

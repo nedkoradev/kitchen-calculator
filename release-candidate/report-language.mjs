@@ -39,7 +39,7 @@ export function localizeReport({context, root, cut, cost, note, utilizationLabel
   for (const [index, row] of costRows.entries()) {
     const {cells} = row;
     const label = cells[0];
-    if (totalsStart >= 0 && index >= totalsStart) {
+    if (!row.hasAttribute('data-user-label') && totalsStart >= 0 && index >= totalsStart) {
       const text = label.textContent;
       if (text.startsWith('Кант — ')) update(label, text.replace(/^Кант/, t('Кант')));
       else update(label);
@@ -53,6 +53,6 @@ export function localizeReport({context, root, cut, cost, note, utilizationLabel
     if (costNotes.includes(cells[6].textContent)) update(cells[6]);
   }
 
-  note.textContent = t('Изчисление с {usage} използваемост и избор между цели и половин листове по цена; не е оптимизиран геометричен разкрой. ПДЧ/ХДФ: {usage} използваемост по площ. Плотове: по дължина и реално побиране на детайлите, без коефициент за използваемост. Не включва обков.')
+  note.textContent = t('Изчисление с {usage} използваемост и избор между цели и половин листове по цена; не е оптимизиран геометричен разкрой. ПДЧ/ХДФ: {usage} използваемост по площ. Плотове: по дължина и реално побиране на детайлите, без коефициент за използваемост.')
     .replaceAll('{usage}', utilizationLabel) + (unpriced ? t(' Някои материали нямат цена.') : '');
 }
