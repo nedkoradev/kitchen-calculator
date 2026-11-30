@@ -375,17 +375,17 @@ export function mountWorkspaceEditor(editor, {store, drafts, profiles, initialSc
       });
       if (!name) throw Error('Операцията е отказана.');
     }
-    const result = await store.materialBaseSave({scope, id, name, data});
-    if (!sameMaterialScope(scope) && bridge.state.scope) throw Error('Профилът или базата са променени.');
+    if (!selected.catalogToken) throw Error('material-base-conflict');
+    const result = await store.materialBaseSave({scope, id, name, data, expectedCatalogToken: selected.catalogToken});
+    if (!sameMaterialScope(scope) || activeMaterialBaseId !== id) throw Error('Профилът или базата са променени.');
     activeMaterialBaseId = result.id;
     activeMaterialBaseName = result.name;
     updateInitialSceneForBase(result.data, result.name);
     if (!id) await setMaterialDefault(result.id);
     emitMaterial('material-saved', {uid: scope.ownerUid, id: result.id, name: result.name});
-    await refreshMaterialBases();
-    panels?.setActiveMaterialBase?.(result.id, result.name);
-    panels?.showMaterialBasePreview?.({id: result.id, name: result.name, data: result.data});
-    return {id: result.id, name: result.name, data: result.data};
+    // The catalog write has been acknowledged. A separate list refresh must
+    // not turn a successful write into an apparent failure.
+    return result;
   }
 
   async function createMaterialBase(name, data) {
@@ -399,7 +399,7 @@ export function mountWorkspaceEditor(editor, {store, drafts, profiles, initialSc
     await setMaterialDefault(result.id);
     emitMaterial('material-saved', {uid: scope.ownerUid, id: result.id, name: result.name});
     await refreshMaterialBases();
-    return {id: result.id, name: result.name, data: result.data};
+    return result;
   }
 
   async function renameMaterialBase(id, name) {
