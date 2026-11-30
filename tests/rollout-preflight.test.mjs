@@ -12,6 +12,7 @@ import {createGoogleAccountChoiceProvider} from '../release-candidate/google-acc
 import {betterPlan, mergeLoads, solveTransport, supportRatio} from '../release-candidate/transport-lab.mjs';
 import {labPanels} from './fixtures/transport-lab-v016.mjs';
 import {solveReference} from './fixtures/transport-lab-v016-reference.mjs';
+import {salexVolumePanels} from './fixtures/transport-salex-volume.mjs';
 
 const repositoryFile = path => readFile(new URL('../' + path, import.meta.url), 'utf8');
 
@@ -104,6 +105,31 @@ test('transport compares the tallest load before the sum of heights', () => {
     height: heights.reduce((sum, h) => sum + h, 0)});
   assert.ok(betterPlan(loads([6, 6]), loads([8, 3])));
   assert.ok(!betterPlan(loads([8, 3]), loads([6, 6])));
+});
+
+test('intensive volume expansion repacks the Salex project at five widths', (test) => {
+  let previous;
+  const widths = [[1200, 66], [1300, 66], [1400, 66], [1500, 68], [1600, 72]];
+  for (const [w, expected] of widths) {
+    const area = {...transportArea, w};
+    const start = performance.now();
+    // Exercise a different input order in the expanded runs.
+    const panels = w === 1200 ? salexVolumePanels : [...salexVolumePanels].reverse();
+    const result = solveTransport(panels, area, true, previous);
+    const heights = result.bins.map(load => Math.max(...load.map(panel => panel.z + panel.h)));
+    test.diagnostic(w + ' mm: ' + result.bins.length + ' loads, heights ' + heights.join(', ') +
+      ' mm, ' + (performance.now() - start).toFixed(0) + ' ms');
+    assertArrangement(result, salexVolumePanels, area);
+    assert.equal(result.bins.flat().length, expected);
+    if (w === 1200) {
+      assert.equal(result.bins.length, 1);
+      previous = {area, bins: result.bins};
+    }
+    if (w === 1600) {
+      assert.deepEqual(result.bins.map(load => load.length), [72]);
+      assert.deepEqual(result.bad.map(panel => panel.id), ['Д14-5']);
+    }
+  }
 });
 
 test('transport keeps different thicknesses, reacts to volume and accounts for empty projects', () => {

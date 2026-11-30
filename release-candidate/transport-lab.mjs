@@ -31,7 +31,7 @@ const startingScores = [
   p => p.h,
 ];
 
-function layeredSearch(good, {w: W, d: D, h: H, support: S, rotate}, attempts, wide, {priority = new Set(), start = 0, target = null} = {}) {
+function layeredSearch(good, {w: W, d: D, h: H, support: S, rotate}, attempts, wide, {priority = new Set(), start = 0, target = null, prefix = [], foundation = false} = {}) {
   let best = null;
   let seed = 91;
   function rnd() {
@@ -44,6 +44,7 @@ function layeredSearch(good, {w: W, d: D, h: H, support: S, rotate}, attempts, w
       Math.max(0, Math.min(y + d, r.y + r.d) - Math.max(y, r.y))
     );
   }
+  const fixed = new Set(prefix.map(panel => panel.id));
   const orders = startingScores.map(score => [...good].sort((a, b) => score(b) - score(a) || comparePanels(a, b)));
   for (let t = 0; t < attempts; t++) {
     const weights = new Map(
@@ -51,10 +52,11 @@ function layeredSearch(good, {w: W, d: D, h: H, support: S, rotate}, attempts, w
     );
     // Advance the seed through skipped attempts so resumed searches use the same sequence.
     if (t < start) continue;
-    let rem = orders[t % orders.length].slice();
+    const order = orders[t % orders.length];
+    let rem = fixed.size ? order.filter(panel => !fixed.has(panel.id)) : order.slice();
     const bins = [];
-    while (rem.length) {
-      let bin = [];
+    while (rem.length || (!bins.length && prefix.length)) {
+      const bin = bins.length ? [] : prefix.map(panel => ({...panel}));
       while (rem.length) {
         let pick = null;
         let levels = [0, ...new Set(bin.map((q) => q.z + q.h))].sort(
@@ -82,9 +84,10 @@ function layeredSearch(good, {w: W, d: D, h: H, support: S, rotate}, attempts, w
             for (const [w, d] of orientations(q.a, q.b, rotate)) {
               if (w > W || d > D) continue;
               const weightedArea = w * d * weights.get(q.id);
-              const priorityBonus = z === 0 && priority.has(q.id) ? W * D * 10 : 0;
+              const priorityBonus = (z === 0 || foundation) && priority.has(q.id)
+                ? W * D * 10 / (foundation ? 1 + z : 1) : 0;
               const aspectBonus = t % 3 === 1 ? Math.max(w, d) * 100 : 0;
-              const boundaryFactor = wide ? (t % 4) * 35 : 0;
+              const boundaryFactor = foundation && z === 0 ? 350 : wide ? (t % 4) * 35 : 0;
               const supportFactor = wide ? (t % 4) * 0.2 : 0;
               const peers = wide && t % 3 === 2 ? bin.filter(r => r.z + r.h === z + q.h) : [];
               // No origin or support can exceed this score for this orientation.
@@ -302,7 +305,7 @@ export function betterPlan(candidate, current) {
   return index !== -1 && a[index] < b[index];
 }
 
-export function solveTransport(panels, area, deep = false) {
+export function solveTransport(panels, area, deep = false, previous = null) {
   const good = [];
   const bad = [];
   for (const part of [...panels].sort(comparePanels)) {
@@ -335,5 +338,132 @@ export function solveTransport(panels, area, deep = false) {
       if (betterPlan(extra, best)) best = extra;
     }
   }
+  if (deep && (best.bins.length > 1 || previous)) best = improveExpandedVolume(good, area, best, previous);
   return {...best, bad};
+}
+
+function growDeck(base, good, area) {
+  const z = Math.max(...base.map(panel => panel.z + panel.h));
+  const supports = base.filter(panel => panel.z + panel.h === z);
+  const depth = Math.max(...supports.map(panel => panel.y + panel.d)) - Math.min(...supports.map(panel => panel.y));
+  const used = new Set(base.map(panel => panel.id));
+  const thicknessCounts = new Map();
+  for (const panel of good) {
+    if (!used.has(panel.id) && z + panel.h <= area.h) {
+      thicknessCounts.set(panel.h, (thicknessCounts.get(panel.h) ?? 0) + 1);
+    }
+  }
+  const thickness = [...thicknessCounts].sort((a, b) => b[1] - a[1] || a[0] - b[0])[0]?.[0];
+  const deck = [];
+  while (true) {
+    let best;
+    for (const panel of good) {
+      if (panel.h !== thickness || used.has(panel.id)) continue;
+      for (const [w, d] of orientations(panel.a, panel.b, area.rotate)) {
+        if (d < depth || d > area.d || w > area.w || (best && w * d <= best.w * best.d)) continue;
+        const xs = new Set([0, area.w - w, ...supports.flatMap(p => [p.x, p.x + p.w - w]), ...deck.map(p => p.x + p.w)]);
+        const ys = new Set([0, area.d - d, (area.d - d) / 2, ...supports.flatMap(p => [p.y, p.y + p.d - d])]);
+        for (const x of xs) for (const y of ys) {
+          if (x < 0 || x + w > area.w || y < 0 || y + d > area.d ||
+            deck.some(p => x < p.x + p.w && p.x < x + w && y < p.y + p.d && p.y < y + d) ||
+            supportRatio(x, y, w, d, z, supports) < area.support) continue;
+          if (!best || w * d > best.w * best.d) best = {...panel, x, y, z, w, d};
+        }
+      }
+    }
+    if (!best) return deck;
+    deck.push(best);
+    used.add(best.id);
+  }
+}
+
+function compatiblePrefix(load, good, area) {
+  const byId = new Map(good.map(panel => [panel.id, panel]));
+  const used = new Set();
+  const overlap = (a, b) => a.x < b.x + b.w && b.x < a.x + a.w &&
+    a.y < b.y + b.d && b.y < a.y + a.d;
+  for (const p of load) {
+    const original = byId.get(p.id);
+    if (!original || used.has(p.id) || original.h !== p.h ||
+      !orientations(original.a, original.b, area.rotate).some(([w, d]) => p.w === w && p.d === d) ||
+      ![p.x, p.y, p.z].every(value => Number.isFinite(value) && value >= 0) ||
+      p.x + p.w > area.w || p.y + p.d > area.d || p.z + p.h > area.h) return false;
+    used.add(p.id);
+    if (load.some(q => q !== p && p.z < q.z + q.h && q.z < p.z + p.h && overlap(p, q))) return false;
+    const supports = load.filter(q => q.z + q.h === p.z);
+    if (supportRatio(p.x, p.y, p.w, p.d, p.z, supports) < area.support) return false;
+  }
+  return true;
+}
+
+function improveExpandedVolume(good, area, initial, previous) {
+  let best = initial;
+  const volume = good.reduce((sum, p) => sum + p.a * p.b * p.h, 0);
+  const target = Math.ceil(volume / (area.w * area.d * area.h));
+
+  function consider(candidate, limits = area) {
+    const finished = compact(mergeLoads(candidate, limits), limits);
+    if (betterPlan(finished, best)) best = finished;
+  }
+
+  const priorArea = previous?.area;
+  const compatible = priorArea && priorArea.w <= area.w && priorArea.d <= area.d && priorArea.h <= area.h &&
+    priorArea.support >= area.support && (!priorArea.rotate || area.rotate);
+  const retained = compatible ? previous.bins : [];
+  if (retained?.length === 1 && retained[0].length === good.length && compatiblePrefix(retained[0], good, area)) {
+    consider({bins: [retained[0].map(panel => ({...panel}))]});
+  }
+  if (best.bins.length <= target) return best;
+
+  const smallerWidth = Math.max(1, Math.floor(area.w * .75));
+  const newPanels = good.filter(panel => !orientations(panel.a, panel.b, area.rotate)
+    .some(([w, d]) => w <= smallerWidth && d <= area.d));
+  const longPanels = newPanels.length ? newPanels :
+    good.filter(panel => Math.max(panel.a, panel.b) * 4 >= Math.max(area.w, area.d) * 3);
+  const priority = new Set(longPanels.map(panel => panel.id));
+
+  // Build a central base from the long, broad panels, then widen its top
+  // with a coplanar layer of equal-thickness panels before repacking.
+  const broad = longPanels.filter(panel => Math.min(panel.a, panel.b) >= area.d / 2);
+  if (broad.length) {
+    const tallBase = layeredSearch(broad, area, 1, true).bins[0];
+    const slack = area.d - Math.max(...tallBase.map(panel => panel.y + panel.d));
+    const base = tallBase.map(panel => ({...panel, y: panel.y + slack / 2}));
+    const prefix = [...base, ...growDeck(base, good, area)];
+    if (compatiblePrefix(prefix, good, area)) consider(layeredSearch(good, area, 25, true, {prefix, target}));
+  }
+
+  // Try the exact smaller plan, then keep only its lower layers and rebuild.
+  // A horizontal prefix never removes the supporting geometry below it.
+  const smaller = newPanels.length && solveTransport(good, {...area, w: smallerWidth});
+  for (const load of [retained[0], ...(smaller ? smaller.bins.slice(0, 1) : [])]) {
+    if (!load?.length) continue;
+    if (!compatiblePrefix(load, good, area)) continue;
+    for (const fraction of [1, .5, .25]) {
+      const cutoff = Math.max(...load.map(panel => panel.z + panel.h)) * fraction;
+      const prefix = load.filter(panel => panel.z < cutoff);
+      consider(layeredSearch(good, area, 3, true, {prefix, priority, foundation: true, target}));
+    }
+  }
+
+  if (best.bins.length > target) {
+    const first = best.bins[0];
+    const top = Math.max(...first.map(panel => panel.z + panel.h));
+    const fromOtherLoads = new Set(best.bins.slice(1).flat().map(panel => panel.id));
+    for (const fraction of [.4, .65]) {
+      const prefix = first.filter(panel => panel.z < top * fraction);
+      consider(layeredSearch(good, area, 5, true, {prefix, priority: fromOtherLoads, target}));
+    }
+  }
+
+  // Repack both loads together using the long pieces as foundations. Reducing
+  // the search height nudges the placement towards wider horizontal layers.
+  for (const fraction of [1, .85, .7]) {
+    const h = Math.max(Math.ceil(area.h * fraction), Math.max(...good.map(panel => panel.h)));
+    const limits = {...area, h};
+    const floorPriority = new Set([...priority, ...best.bins.at(-1).map(panel => panel.id)]);
+    consider(layeredSearch(good, limits, 8, true, {priority, foundation: true, target}), limits);
+    consider(layeredSearch(good, limits, 6, true, {priority: floorPriority, target}), limits);
+  }
+  return best;
 }
