@@ -795,6 +795,22 @@ const path = require('node:path');
     assert.ok(!JSON.stringify(savedMaterial).includes('blob:'));
     assert.deepEqual((await backend.db.doc('workspace_v3/stage-pilot/documents/' + fixture.id).get()).data().materials,
       fixture.materials);
+    // Add and delete a real material through the same acknowledged save path.
+    await selectedBaseTable.getByRole('button', {name: 'Нов материал', exact: true}).click();
+    const addMaterial = page.getByRole('dialog', {name: 'Нов материал', exact: true});
+    await addMaterial.getByRole('textbox', {name: 'Материал', exact: true}).fill('Тестов материал');
+    await addMaterial.getByRole('button', {name: 'Запази в базата', exact: true}).click();
+    await addMaterial.waitFor({state: 'hidden'});
+    assert.equal((await backend.db.doc('users/stage-pilot/materials/base_b').get()).data().pdcMaterials.length, 2);
+    await selectedBaseTable.getByRole('row').filter({hasText: 'Тестов материал'}).getByRole('button', {name: 'Изтрий', exact: true}).click();
+    await page.getByRole('dialog', {name: 'Потвърждение за изтриване', exact: true}).getByRole('button', {name: 'Изтрий', exact: true}).click();
+    await selectedBaseTable.getByRole('row').filter({hasText: 'Тестов материал'}).waitFor({state: 'hidden'});
+    assert.equal((await backend.db.doc('users/stage-pilot/materials/base_b').get()).data().pdcMaterials.length, 1);
+    const servicePrice = materials.getByRole('spinbutton', {name: 'Цена за cutStart', exact: true});
+    await servicePrice.fill('4');
+    await servicePrice.press('Tab');
+    await materials.getByText('Промените са успешно записани в базата.', {exact: true}).waitFor();
+    assert.equal((await backend.db.doc('users/stage-pilot/materials/base_b').get()).data().servicePrices.cutStart, 4);
     await materials.getByLabel('Активна материална база').selectOption('base_a');
     await page.waitForFunction(() => document.querySelector('.pilotMaterialPreviewSection')?.textContent.includes('A плоскост'));
     assert.equal(await materials.locator('.pilotMaterialPreviewSection').first().textContent().then(v => v.includes('B плоскост редакция')), false);
