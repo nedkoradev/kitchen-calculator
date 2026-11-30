@@ -108,6 +108,9 @@ function buildPreview(source, {enabled, settings}) {
   const attachDraftMenu = 'draftRecovery.attachMenu();';
   if (html.split(attachDraftMenu).length !== 2) throw new Error('Expected one legacy draft menu seam');
   html = html.replace(attachDraftMenu, '');
+  const toolbarReady = 'installResponsiveWorkspace({openProperties,getSelection:()=>!!customParts.find(p=>p.key===selected)});';
+  if (html.split(toolbarReady).length !== 2) throw new Error('Expected one v3 toolbar layout seam');
+  html = html.replace(toolbarReady, toolbarReady + '\n  $(\'shellTools\').append($(\'shellBottomTools\'));');
   const shellReady = 'dockedInspector=installInspector(';
   if (html.split(shellReady).length !== 2) throw new Error('Expected one workspace shell localisation seam');
   html = html.replace(shellReady, `translateMarkup(document.getElementById('shellMenus'));
