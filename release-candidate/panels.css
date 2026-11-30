@@ -701,16 +701,18 @@ body.ned-shell #staging-auth :is(.publicAccountMenu > summary, .publicBaseChoice
 .transportTable th, .transportTable td { padding: 4px 6px; border: 1px solid var(--nd-border); }
 .transportTable td:first-child, .transportTable td:nth-child(2) { white-space: nowrap; }
 .transportReport > section > p, .transportReport > section > h3 { margin: 8px 0 4px; }
-.transportLoadWeight {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: baseline;
-  gap: 4px 10px;
+.transportVisual { position: relative; }
+.transportDimensions {
+  position: absolute;
+  inset: auto 8px 8px;
   padding: 5px 8px;
-  margin-block: 6px;
-  background: var(--nd-panel);
+  margin: 0;
+  background: #fff;
+  border: 1px solid var(--nd-border);
+  border-radius: 4px;
+  font-size: 12px;
+  pointer-events: none;
 }
-.transportLoadWeight h3, .transportLoadWeight p { margin: 0; }
 @media (max-width: 720px) {
   .transportReport:not([hidden]) { grid-template-columns: minmax(0, 1fr); }
   .transportCanvas { height: clamp(200px, 38dvh, 340px); }
