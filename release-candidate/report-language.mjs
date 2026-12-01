@@ -33,7 +33,7 @@ export function localizeReport({context, root, cut, cost, note, utilizationLabel
   for (const row of cut.querySelectorAll('tfoot tr')) update(row.cells[1], units(row.cells[1].textContent));
   update(cut.querySelector('tfoot tr:last-child td'));
 
-  const costRows = [...cost.querySelectorAll('tbody tr')];
+  const costRows = [...cost.querySelectorAll('table:not(.applianceCosts) tbody tr')];
   const totalsStart = costRows.findIndex(row => row.classList.contains('costSubtotal') &&
     [...row.cells].slice(1, 6).every(cell => cell.textContent === ''));
   for (const [index, row] of costRows.entries()) {

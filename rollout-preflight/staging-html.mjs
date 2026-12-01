@@ -31,7 +31,7 @@ function buildPreview(source, {enabled, settings}) {
     throw new Error('Expected one v3 group-name visualization seam');
   }
   html = html.replace('<script type="module">',
-    '<script type="module">\nimport {costCategories, discardGroupProperties, extraCostRows, itemProperties, rotateGroupLocks, writeGroupProperties} from "./release-candidate/item-properties.mjs";\nimport {installExtraCostFields} from "./release-candidate/extra-cost-ui.mjs";\nimport {v3GroupNameMap} from "./release-candidate/group-names.mjs";\nimport {localizeReport} from "./release-candidate/report-language.mjs";\nimport {onLanguageChange, preferredLanguage, t, translateMarkup} from "./release-candidate/i18n.mjs";\ntry { document.documentElement.lang = preferredLanguage(localStorage); } catch {}\ntranslateMarkup(document);');
+    '<script type="module">\nimport {discardGroupProperties, extraCostBreakdown, extraCostRows, itemProperties, rotateGroupLocks, writeGroupProperties} from "./release-candidate/item-properties.mjs";\nimport {installExtraCostFields} from "./release-candidate/extra-cost-ui.mjs";\nimport {v3GroupNameMap} from "./release-candidate/group-names.mjs";\nimport {localizeReport} from "./release-candidate/report-language.mjs";\nimport {onLanguageChange, preferredLanguage, t, translateMarkup} from "./release-candidate/i18n.mjs";\ntry { document.documentElement.lang = preferredLanguage(localStorage); } catch {}\ntranslateMarkup(document);');
   html = html.replace('names:Object.fromEntries(projectInstances)',
     'names:Object.fromEntries(document.body.dataset.stageAuth ? v3GroupNameMap(customParts,Object.fromEntries(projectInstances)) : Object.fromEntries(projectInstances))');
   const treeState = 'labels:Object.fromEntries([...partLabelIndex(customParts)]';
@@ -77,24 +77,31 @@ function buildPreview(source, {enabled, settings}) {
       changed(){build(false);updateSelection();}
     });
     dockedInspector=installInspector(`],
-    [" costRows.push(['ОБЩА СУМА','','','','','',money(sheetTotal+edgeTotalCost+cutting+edging)]);", ` const itemCosts=extraCostRows(context,labelIndex);
+    [" costRows.push(['ОБЩА СУМА','','','','','',money(sheetTotal+edgeTotalCost+cutting+edging)]);", ` const {hardware,appliances,hardwareTotal,applianceTotal}=extraCostBreakdown(extraCostRows(context,labelIndex));
      const itemNameRows=new Set();
-     for(const [category,title] of Object.entries(costCategories)){
-       const entries=itemCosts.filter(row=>row.category===category);
-       if(!entries.length)continue;
-       costRows.push([title,'','','','','','']);
-       for(const {name,cents} of entries){
-         itemNameRows.add(costRows.length);
-         costRows.push([name,'—','—','—','—','—',money(cents/100)]);
-       }
+     const hardwareStart=costRows.length;
+     for(const {name,cents} of hardware){
+       itemNameRows.add(costRows.length);
+       costRows.push([name,'—','—','—','—','—',money(cents/100)]);
      }
-     const additionalCost=itemCosts.reduce((sum,row)=>sum+row.cents,0)/100;
-     costRows.push(['ОБЩА СУМА','','','','','',money(sheetTotal+edgeTotalCost+cutting+edging+additionalCost)]);`],
+     if(hardware.length)costRows.push(['СУМА ОБКОВ','','','','','',money(hardwareTotal)]);
+     costRows.push(['ОБЩА СУМА','','','','','',money(sheetTotal+edgeTotalCost+cutting+edging+hardwareTotal)]);`],
     [" costTable.classList.add('oldStyleCosts');cost.append(costTable);",
-      " costTable.classList.add('oldStyleCosts');cost.append(costTable);for(const index of itemNameRows)costTable.tBodies[0].rows[index].dataset.userLabel='';"],
+      " costTable.classList.add('oldStyleCosts');cost.append(costTable);for(const index of itemNameRows)costTable.tBodies[0].rows[index].dataset.userLabel='';if(hardware.length)costTable.tBodies[0].rows[hardwareStart].classList.add('hardwareStart');"],
     ["for(const tr of costTable.rows){const name=", "for(const tr of costTable.rows){const name=tr.hasAttribute('data-user-label')?'':"],
-    ["if(['Кантове','Услуги'].includes(name)){", "if(['Кантове','Услуги','Обков','Уреди'].includes(name)&&!tr.cells[1].textContent){"],
+    ["if(['Кантове','Услуги'].includes(name)){", "if(['СУМА ПЛОСКОСТИ','СУМА ОБКОВ'].includes(name))tr.classList.add('costHighlight');if(['Кантове','Услуги'].includes(name)&&!tr.cells[1].textContent){"],
     [" Не включва обков.", ""],
+    [" const note=document.createElement('p');note.className='projectHint';", ` if(appliances.length){
+   const heading=document.createElement('h3');heading.textContent=t('Уреди — не са включени в общата сума');cost.append(heading);
+   const applianceRows=appliances.map(({name,cents})=>[name,money(cents/100)]);
+   applianceRows.push([t('СУМА УРЕДИ'),money(applianceTotal)]);
+   const applianceTable=table([t('Уреди'),t('Цена')],applianceRows);
+   applianceTable.classList.add('oldStyleCosts','applianceCosts');
+   for(const row of [...applianceTable.tBodies[0].rows].slice(0,-1))row.dataset.userLabel='';
+   applianceTable.tBodies[0].rows[applianceRows.length-1].classList.add('costSubtotal','costHighlight');
+   cost.append(applianceTable);
+ }
+ const note=document.createElement('p');note.className='projectHint';`],
   ];
   for (const [original, replacement] of [...groupLocks, ...extraCosts]) {
     if (html.split(original).length !== 2) throw new Error('Expected one v3 item properties renderer seam: ' + original.slice(0, 60));
