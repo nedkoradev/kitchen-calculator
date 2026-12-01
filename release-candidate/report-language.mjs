@@ -44,13 +44,13 @@ export function localizeReport({context, root, cut, cost, note, utilizationLabel
       if (text.startsWith('Кант — ')) update(label, text.replace(/^Кант/, t('Кант')));
       else update(label);
     }
-    for (const column of [1, 4, 5]) update(cells[column],
+    for (const column of [1, 4, 5]) if (cells[column]) update(cells[column],
       units(cells[column].textContent).replace(/ пл\.$/, ' ' + t('пл.')));
-    update(cells[2], cells[2].textContent.replace(/ цял| пл\.| детайла/g, term => {
+    if (cells[2]) update(cells[2], cells[2].textContent.replace(/ цял| пл\.| детайла/g, term => {
       return term === ' детайла' ? t(term) : ' ' + t(term.trim());
     }));
-    update(cells[3]);
-    if (costNotes.includes(cells[6].textContent)) update(cells[6]);
+    if (cells[3]) update(cells[3]);
+    if (cells[6] && costNotes.includes(cells[6].textContent)) update(cells[6]);
   }
 
   note.textContent = t('Изчисление с {usage} използваемост и избор между цели и половин листове по цена; не е оптимизиран геометричен разкрой. ПДЧ/ХДФ: {usage} използваемост по площ. Плотове: по дължина и реално побиране на детайлите, без коефициент за използваемост.')

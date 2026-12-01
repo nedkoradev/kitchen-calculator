@@ -67,6 +67,7 @@ function buildPreview(source, {enabled, settings}) {
       " for(const axis of ['x','y','z'])for(const sign of [-1,1]){\n  if(itemProperties(p,true).locks?.[{x:'w',y:'h',z:'d'}[axis]])continue;\n  const point=new THREE.Vector3(axis==='x'?(sign<0?bounds.x.min"],
   ];
   const extraCosts = [
+    ["costRows.push(['Кантове','','','','','','']);", "costRows.push(['Кантове/Разкрой/Услуги/','','','','','','']);costRows.push(['Кантове','','','','','','']);"],
     ["function updateEditor(){const current=customParts.find(p=>p.key===selected);const isGroup=!!(current?.assembly&&!singleMemberSelection);",
       "let renderItemCost;\nfunction updateEditor(){const current=customParts.find(p=>p.key===selected);const isGroup=!!(current?.assembly&&!singleMemberSelection);renderItemCost?.(current,isGroup);"],
     ["dockedInspector=installInspector(", `renderItemCost=installExtraCostFields(document.querySelector('#finishEditor [data-pane="general"]'),{
@@ -80,6 +81,7 @@ function buildPreview(source, {enabled, settings}) {
     [" costRows.push(['ОБЩА СУМА','','','','','',money(sheetTotal+edgeTotalCost+cutting+edging)]);", ` const {hardware,appliances,hardwareTotal,applianceTotal}=extraCostBreakdown(extraCostRows(context,labelIndex));
      const itemNameRows=new Set();
      const hardwareStart=costRows.length;
+     if(hardware.length)costRows.push(['ОБКОВ','','','','','','']);
      for(const {name,cents} of hardware){
        itemNameRows.add(costRows.length);
        costRows.push([name,'—','—','—','—','—',money(cents/100)]);
@@ -87,9 +89,9 @@ function buildPreview(source, {enabled, settings}) {
      if(hardware.length)costRows.push(['СУМА ОБКОВ','','','','','',money(hardwareTotal)]);
      costRows.push(['ОБЩА СУМА','','','','','',money(sheetTotal+edgeTotalCost+cutting+edging+hardwareTotal)]);`],
     [" costTable.classList.add('oldStyleCosts');cost.append(costTable);",
-      " costTable.classList.add('oldStyleCosts');cost.append(costTable);for(const index of itemNameRows)costTable.tBodies[0].rows[index].dataset.userLabel='';if(hardware.length)costTable.tBodies[0].rows[hardwareStart].classList.add('hardwareStart');"],
+      " costTable.classList.add('oldStyleCosts');cost.append(costTable);for(const index of itemNameRows)costTable.tBodies[0].rows[index].dataset.userLabel='';if(hardware.length){const heading=costTable.tBodies[0].rows[hardwareStart];heading.classList.add('hardwareStart','costSectionHeader');heading.cells[0].colSpan=heading.cells.length;for(const cell of [...heading.cells].slice(1))cell.remove();}"],
     ["for(const tr of costTable.rows){const name=", "for(const tr of costTable.rows){const name=tr.hasAttribute('data-user-label')?'':"],
-    ["if(['Кантове','Услуги'].includes(name)){", "if(['СУМА ПЛОСКОСТИ','СУМА ОБКОВ'].includes(name))tr.classList.add('costHighlight');if(['Кантове','Услуги'].includes(name)&&!tr.cells[1].textContent){"],
+    ["if(['Кантове','Услуги'].includes(name)){", "if(['СУМА ПЛОСКОСТИ','СУМА КАНТОВЕ + УСЛУГИ','СУМА ОБКОВ'].includes(name))tr.classList.add('costHighlight');if(name==='Кантове/Разкрой/Услуги/')tr.classList.add('costSectionIntro');if(['Кантове','Услуги'].includes(name)&&!tr.cells[1].textContent){"],
     [" Не включва обков.", ""],
     [" const note=document.createElement('p');note.className='projectHint';", ` if(appliances.length){
    const heading=document.createElement('h3');heading.textContent=t('Уреди — не са включени в общата сума');cost.append(heading);
