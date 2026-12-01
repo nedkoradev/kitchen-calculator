@@ -581,7 +581,11 @@ const path = require('node:path');
     const mainCosts = reports.locator('#projectCosts table:not(.applianceCosts)');
     const applianceCosts = reports.locator('#projectCosts table.applianceCosts');
     assert.equal(await applianceCosts.count(), 1);
-    assert.equal(await mainCosts.locator('.hardwareStart').getAttribute('data-user-label'), '');
+    const hardwareHeading = mainCosts.locator('tbody tr.hardwareStart');
+    assert.equal(await hardwareHeading.innerText(), 'ОБКОВ');
+    assert.equal(await hardwareHeading.locator('td').count(), 1);
+    assert.equal(await hardwareHeading.locator('td').getAttribute('colspan'), '7');
+    assert.equal(await mainCosts.locator('.costSectionIntro').innerText(), 'Кантове/Разкрой/Услуги/');
     assert.match(await mainCosts.locator('tbody').innerText(), /СУМА ОБКОВ\s+27\.50 €/);
     assert.match(await applianceCosts.locator('tbody').innerText(), /СУМА УРЕДИ\s+125\.25 €/);
     const totals = await mainCosts.locator('tbody tr').evaluateAll(rows => Object.fromEntries(
@@ -589,13 +593,19 @@ const path = require('node:path');
     assert.ok(Math.abs(Number.parseFloat(totals['ОБЩА СУМА']) -
       (Number.parseFloat(totals['СУМА ПЛОСКОСТИ']) +
         Number.parseFloat(totals['СУМА КАНТОВЕ + УСЛУГИ']) + 27.50)) <= 0.011);
-    assert.equal(await mainCosts.locator('.costHighlight').count(), 2);
+    assert.equal(await mainCosts.locator('.costHighlight').count(), 3);
     assert.equal(await mainCosts.locator('.costHighlight').first().locator('td').first()
+      .evaluate(cell => getComputedStyle(cell).backgroundColor), 'rgb(220, 231, 244)');
+    assert.equal(await mainCosts.locator('.costGrandTotal td').first()
+      .evaluate(cell => getComputedStyle(cell).borderTopWidth), '2px');
+    assert.ok((await applianceCosts.boundingBox()).width < (await mainCosts.boundingBox()).width);
+    assert.equal(await applianceCosts.locator('.costHighlight td').first()
       .evaluate(cell => getComputedStyle(cell).backgroundColor), 'rgb(220, 231, 244)');
     await reports.getByRole('button', {name: 'Затваряне на прозореца', exact: true}).click();
     await page.getByRole('button', {name: 'English', exact: true}).click();
     await page.locator('#reportsMenu summary').click();
     await page.locator('#navCosts').click();
+    await page.locator('#pilotReports').getByText('HARDWARE', {exact: true}).waitFor();
     await page.locator('#pilotReports').getByText('HARDWARE SUBTOTAL', {exact: true}).waitFor();
     await page.locator('#pilotReports').getByText('APPLIANCE SUBTOTAL', {exact: true}).waitFor();
     await page.locator('#pilotReports').getByText('Appliances — not included in the grand total', {exact: true}).waitFor();

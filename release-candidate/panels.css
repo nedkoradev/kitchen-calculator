@@ -15,6 +15,94 @@ body.ned-shell #projectResults #projectCosts table tbody tr.hardwareStart > td {
   border-top: 12px solid #fff !important;
 }
 #projectCosts h3 { margin: 20px 0 8px; }
+body.ned-shell #projectResults #projectCosts table.oldStyleCosts:not(.applianceCosts) {
+  width: 100% !important;
+  table-layout: fixed;
+  border-collapse: collapse;
+  font-size: 12px;
+}
+body.ned-shell #projectResults #projectCosts table.oldStyleCosts:not(.applianceCosts) th,
+body.ned-shell #projectResults #projectCosts table.oldStyleCosts:not(.applianceCosts) td {
+  border: 1px solid #bac5d1 !important;
+  padding: 4px 5px !important;
+  text-align: center;
+  vertical-align: middle;
+  overflow-wrap: anywhere;
+}
+body.ned-shell #projectResults #projectCosts table.oldStyleCosts:not(.applianceCosts) th {
+  background-color: #dce7f4;
+  font-weight: 700 !important;
+}
+body.ned-shell #projectResults #projectCosts table.oldStyleCosts:not(.applianceCosts) th:nth-child(1) { width: 31%; }
+body.ned-shell #projectResults #projectCosts table.oldStyleCosts:not(.applianceCosts) th:nth-child(2) { width: 12%; }
+body.ned-shell #projectResults #projectCosts table.oldStyleCosts:not(.applianceCosts) th:nth-child(3) { width: 10%; }
+body.ned-shell #projectResults #projectCosts table.oldStyleCosts:not(.applianceCosts) th:nth-child(4) { width: 10%; }
+body.ned-shell #projectResults #projectCosts table.oldStyleCosts:not(.applianceCosts) th:nth-child(5) { width: 19%; }
+body.ned-shell #projectResults #projectCosts table.oldStyleCosts:not(.applianceCosts) th:nth-child(6) { width: 8%; }
+body.ned-shell #projectResults #projectCosts table.oldStyleCosts:not(.applianceCosts) th:nth-child(7) { width: 10%; }
+body.ned-shell #projectResults #projectCosts table.oldStyleCosts:not(.applianceCosts) td:first-child {
+  min-width: 0 !important;
+  text-align: left;
+}
+body.ned-shell #projectResults #projectCosts table.oldStyleCosts tbody tr.costSection td,
+body.ned-shell #projectResults #projectCosts table.oldStyleCosts tbody tr.costSectionIntro td {
+  font-weight: 700 !important;
+}
+body.ned-shell #projectResults #projectCosts table.oldStyleCosts tbody tr.costSectionIntro td {
+  border-top: 2px solid #8794a2 !important;
+}
+body.ned-shell #projectResults #projectCosts table.oldStyleCosts tbody tr.costSectionHeader td {
+  background-color: #dce7f4 !important;
+  font-weight: 700 !important;
+  text-align: center !important;
+}
+body.ned-shell #projectResults #projectCosts table.oldStyleCosts tbody tr.costSubtotal td {
+  font-weight: 700 !important;
+}
+body.ned-shell #projectResults #projectCosts table.oldStyleCosts tbody tr.costGrandTotal td {
+  border: 2px solid #20252b !important;
+  background-color: #fff !important;
+  font-size: 17px;
+  font-weight: 800 !important;
+}
+body.ned-shell #projectResults #projectCosts table.oldStyleCosts.applianceCosts {
+  width: 44% !important;
+  max-width: 420px;
+  min-width: 0 !important;
+  table-layout: fixed;
+  border-collapse: collapse;
+  font-size: 12px;
+}
+body.ned-shell #projectResults #projectCosts table.oldStyleCosts.applianceCosts th,
+body.ned-shell #projectResults #projectCosts table.oldStyleCosts.applianceCosts td {
+  border: 1px solid #bac5d1 !important;
+  padding: 4px 5px !important;
+}
+body.ned-shell #projectResults #projectCosts table.oldStyleCosts.applianceCosts th:first-child,
+body.ned-shell #projectResults #projectCosts table.oldStyleCosts.applianceCosts td:first-child {
+  width: 76%;
+  min-width: 0 !important;
+}
+body.ned-shell #projectResults #projectCosts table.oldStyleCosts.applianceCosts th:last-child,
+body.ned-shell #projectResults #projectCosts table.oldStyleCosts.applianceCosts td:last-child {
+  width: 24%;
+  text-align: right;
+}
+@media (max-width: 720px) {
+  body.ned-shell #projectResults #projectCosts table.oldStyleCosts:not(.applianceCosts) {
+    font-size: 10px;
+  }
+  body.ned-shell #projectResults #projectCosts table.oldStyleCosts:not(.applianceCosts) th,
+  body.ned-shell #projectResults #projectCosts table.oldStyleCosts:not(.applianceCosts) td,
+  body.ned-shell #projectResults #projectCosts table.oldStyleCosts.applianceCosts th,
+  body.ned-shell #projectResults #projectCosts table.oldStyleCosts.applianceCosts td {
+    padding: 3px !important;
+  }
+  body.ned-shell #projectResults #projectCosts table.oldStyleCosts.applianceCosts {
+    width: 100% !important;
+    max-width: none;
+  }
+}
 /* v3 renders the v2 HTML skeleton before Auth starts. Never expose that
    navigation, menus, controls or scene during signed-out/bootstrap states.
    The lock attribute is server-rendered before first paint. */
