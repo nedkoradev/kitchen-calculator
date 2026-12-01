@@ -589,7 +589,8 @@ const path = require('node:path');
     assert.match(await mainCosts.locator('tbody').innerText(), /СУМА ОБКОВ\s+27\.50 €/);
     assert.match(await applianceCosts.locator('tbody').innerText(), /СУМА УРЕДИ\s+125\.25 €/);
     const totals = await mainCosts.locator('tbody tr').evaluateAll(rows => Object.fromEntries(
-      rows.map(row => [row.cells[0].textContent, row.cells[6].textContent])));
+      rows.filter(row => row.cells.length === 7)
+        .map(row => [row.cells[0].textContent, row.cells[6].textContent])));
     assert.ok(Math.abs(Number.parseFloat(totals['ОБЩА СУМА']) -
       (Number.parseFloat(totals['СУМА ПЛОСКОСТИ']) +
         Number.parseFloat(totals['СУМА КАНТОВЕ + УСЛУГИ']) + 27.50)) <= 0.011);
