@@ -763,10 +763,19 @@ const path = require('node:path');
       const part = JSON.parse(draft.text).document.parts[1]?.part;
       return part && (part.groupProperties?.find(Boolean)?.extraCost?.cents ?? null) === expected;
     }, cents);
+    const waitForApplianceCharge = present => page.waitForFunction(expected => {
+      const key = 'nedIQ.workspace.test.v1:' + JSON.stringify(['stage-pilot', 'stage-pilot']);
+      const draft = JSON.parse(localStorage.getItem(key));
+      return draft && JSON.parse(draft.text).document.parts.some(({part}) => part.extraCost?.cents === 12525) === expected;
+    }, present);
+    await page.keyboard.press('Control+z');
+    await waitForApplianceCharge(false);
     await page.keyboard.press('Control+z');
     await waitForGroupCharge(null);
     await page.keyboard.press('Control+Shift+z');
     await waitForGroupCharge(2750);
+    await page.keyboard.press('Control+Shift+z');
+    await waitForApplianceCharge(true);
     assert.deepEqual(await draftDocument(14), combined);
 
     const savedName = 'Обекти от пилота';
