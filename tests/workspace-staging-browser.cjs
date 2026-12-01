@@ -585,7 +585,7 @@ const path = require('node:path');
     assert.equal(await hardwareHeading.innerText(), 'ОБКОВ');
     assert.equal(await hardwareHeading.locator('td').count(), 1);
     assert.equal(await hardwareHeading.locator('td').getAttribute('colspan'), '7');
-    assert.equal(await mainCosts.locator('.costSectionIntro').innerText(), 'Кантове/Разкрой/Услуги/');
+    assert.equal(await mainCosts.locator('.costSectionIntro td').first().innerText(), 'Кантове/Разкрой/Услуги/');
     assert.match(await mainCosts.locator('tbody').innerText(), /СУМА ОБКОВ\s+27\.50 €/);
     assert.match(await applianceCosts.locator('tbody').innerText(), /СУМА УРЕДИ\s+125\.25 €/);
     const totals = await mainCosts.locator('tbody tr').evaluateAll(rows => Object.fromEntries(
