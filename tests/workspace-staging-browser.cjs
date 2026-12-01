@@ -592,11 +592,17 @@ const path = require('node:path');
     assert.equal(await mainCosts.locator('.costHighlight').count(), 2);
     assert.equal(await mainCosts.locator('.costHighlight').first().locator('td').first()
       .evaluate(cell => getComputedStyle(cell).backgroundColor), 'rgb(220, 231, 244)');
+    await reports.getByRole('button', {name: 'Затваряне на прозореца', exact: true}).click();
     await page.getByRole('button', {name: 'English', exact: true}).click();
+    await page.locator('#reportsMenu summary').click();
+    await page.locator('#navCosts').click();
     await page.locator('#pilotReports').getByText('HARDWARE SUBTOTAL', {exact: true}).waitFor();
     await page.locator('#pilotReports').getByText('APPLIANCE SUBTOTAL', {exact: true}).waitFor();
     await page.locator('#pilotReports').getByText('Appliances — not included in the grand total', {exact: true}).waitFor();
+    await page.locator('#pilotReports').getByRole('button', {name: 'Close window', exact: true}).click();
     await page.getByRole('button', {name: 'Български', exact: true}).click();
+    await page.locator('#reportsMenu summary').click();
+    await page.locator('#navCosts').click();
     const transportButton = reports.getByRole('button', {name: 'Подреждане за транспорт', exact: true});
     const workerReady = page.waitForEvent('worker');
     await transportButton.click();
