@@ -442,6 +442,22 @@ const path = require('node:path');
       const draft = JSON.parse(localStorage.getItem(key));
       return draft && JSON.parse(draft.text).document.parts[1].part.groupProperties?.some(row => row?.extraCost?.cents === 2750);
     });
+    await page.locator('#structureToggle').click();
+    await outline.getByRole('button', {name: 'Детайли', exact: true}).click();
+    await outline.locator('[data-part-key]').first().click();
+    await outline.locator('.nedDialogClose').click();
+    await page.locator('#itemCostCategory').selectOption('appliance');
+    await extraPrice.fill('125.25');
+    await extraPrice.press('Tab');
+    await page.waitForFunction(() => {
+      const key = 'nedIQ.workspace.test.v1:' + JSON.stringify(['stage-pilot', 'stage-pilot']);
+      const draft = JSON.parse(localStorage.getItem(key));
+      return draft && JSON.parse(draft.text).document.parts.some(({part}) => part.extraCost?.cents === 12525);
+    });
+    await page.locator('#structureToggle').click();
+    await outline.getByRole('button', {name: 'Групи', exact: true}).click();
+    await page.locator('#groupList').getByText('Долен шкаф', {exact: false}).first().click();
+    await outline.locator('.nedDialogClose').click();
     combined = await draftDocument(14);
     assert.equal(combined.parts[1].part.groupProperties.find(Boolean).locks.w, true);
     const scene = page.locator('#view canvas');
@@ -562,7 +578,25 @@ const path = require('node:path');
     const hardwareRow = reports.locator('#projectCosts [data-user-label]').filter({hasText: 'Долен шкаф'});
     assert.equal(await hardwareRow.count(), 1);
     assert.match(await hardwareRow.innerText(), /27\.50 €/);
-    assert.equal(await reports.locator('#projectCosts .costSection').filter({hasText: 'Обков'}).count(), 1);
+    const mainCosts = reports.locator('#projectCosts table:not(.applianceCosts)');
+    const applianceCosts = reports.locator('#projectCosts table.applianceCosts');
+    assert.equal(await applianceCosts.count(), 1);
+    assert.equal(await mainCosts.locator('.hardwareStart').getAttribute('data-user-label'), '');
+    assert.match(await mainCosts.locator('tbody').innerText(), /СУМА ОБКОВ\s+27\.50 €/);
+    assert.match(await applianceCosts.locator('tbody').innerText(), /СУМА УРЕДИ\s+125\.25 €/);
+    const totals = await mainCosts.locator('tbody tr').evaluateAll(rows => Object.fromEntries(
+      rows.map(row => [row.cells[0].textContent, row.cells[6].textContent])));
+    assert.ok(Math.abs(Number.parseFloat(totals['ОБЩА СУМА']) -
+      (Number.parseFloat(totals['СУМА ПЛОСКОСТИ']) +
+        Number.parseFloat(totals['СУМА КАНТОВЕ + УСЛУГИ']) + 27.50)) <= 0.011);
+    assert.equal(await mainCosts.locator('.costHighlight').count(), 2);
+    assert.equal(await mainCosts.locator('.costHighlight').first().locator('td').first()
+      .evaluate(cell => getComputedStyle(cell).backgroundColor), 'rgb(220, 231, 244)');
+    await page.getByRole('button', {name: 'English', exact: true}).click();
+    await page.locator('#pilotReports').getByText('HARDWARE SUBTOTAL', {exact: true}).waitFor();
+    await page.locator('#pilotReports').getByText('APPLIANCE SUBTOTAL', {exact: true}).waitFor();
+    await page.locator('#pilotReports').getByText('Appliances — not included in the grand total', {exact: true}).waitFor();
+    await page.getByRole('button', {name: 'Български', exact: true}).click();
     const transportButton = reports.getByRole('button', {name: 'Подреждане за транспорт', exact: true});
     const workerReady = page.waitForEvent('worker');
     await transportButton.click();

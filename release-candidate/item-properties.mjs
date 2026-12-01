@@ -48,3 +48,10 @@ export function extraCostRows(context, labels) {
   }
   return rows;
 }
+
+export function extraCostBreakdown(rows) {
+  const hardware = rows.filter(row => row.category === 'hardware');
+  const appliances = rows.filter(row => row.category === 'appliance');
+  const total = entries => entries.reduce((sum, row) => sum + row.cents, 0) / 100;
+  return {hardware, appliances, hardwareTotal: total(hardware), applianceTotal: total(appliances)};
+}
