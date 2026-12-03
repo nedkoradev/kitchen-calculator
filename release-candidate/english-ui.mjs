@@ -1,6 +1,15 @@
 // Stage 1: application chrome and workspace commands. Report data and Help
 // content have their own translation scope and are kept out of this pass.
 export const english = Object.freeze({
+  'Нови общи снимки': 'New shared photos',
+  'Обща снимка': 'Shared photo',
+  'Качените тук снимки са публични.': 'Photos uploaded here are public.',
+  'Максималният размер е 10 MiB.': 'Maximum size is 10 MiB.',
+  'Снимката е качена.': 'Photo uploaded.',
+  'Снимката не беше качена. Провери формата и опитай отново.': 'Upload failed. Check the image format and try again.',
+  'Все още няма качени общи снимки.': 'No shared photos uploaded yet.',
+  'Общите снимки не можаха да се заредят.': 'Shared photos could not be loaded.',
+
   'Файл': 'File',
   'Редакция': 'Edit',
   'Изглед': 'View',

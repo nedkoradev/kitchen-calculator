@@ -45,7 +45,7 @@ export function startLocalStaging({enabled = false, port = 0} = {}) {
   return startWorkspaceHost({enabled, port});
 }
 
-export async function startWorkspaceHost({enabled = false, port = 0, pilot = null, createPilotDispatch} = {}) {
+export async function startWorkspaceHost({enabled = false, port = 0, pilot = null, createPilotDispatch, galleryUpload} = {}) {
   if (pilot?.localGoogle && (pilot.origin !== 'http://localhost:8053' || port !== 8053 || enabled ||
       process.env.FIRESTORE_EMULATOR_HOST !== '127.0.0.1:8090' || process.env.FIREBASE_AUTH_EMULATOR_HOST)) {
     throw new Error('Local Google acceptance must use localhost and the loopback Firestore Emulator');
@@ -90,12 +90,12 @@ export async function startWorkspaceHost({enabled = false, port = 0, pilot = nul
         outgoing.writeHead(302, {location, 'cache-control': 'no-store'});
         return outgoing.end();
       }
-      if (path === '/staging-api') {
-        const handle = alternate?.endpoint ?? endpoint;
+      if (path === '/staging-api' || path === '/gallery-upload') {
+        const handle = path === '/gallery-upload' ? galleryUpload : alternate?.endpoint ?? endpoint;
         if (!handle) return send(404, 'Disabled');
         const request = new Request(requestOrigin + path, {method: incoming.method, headers: incoming.headers,
           ...(['GET', 'HEAD'].includes(incoming.method) ? {} : {body: Readable.toWeb(incoming), duplex: 'half'})});
-        const response = await handle(request);
+        const response = await handle(request, requestOrigin);
         outgoing.writeHead(response.status, Object.fromEntries(response.headers));
         return outgoing.end(Buffer.from(await response.arrayBuffer()));
       }
