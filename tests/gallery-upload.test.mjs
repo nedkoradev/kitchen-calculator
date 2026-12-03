@@ -38,7 +38,17 @@ test('gallery requires decodable images and normalizes them to WebP', async () =
   const {default: sharp} = await import('sharp');
   const png = await sharp({create: {width: 2, height: 2, channels: 3, background: '#456789'}}).png().toBuffer();
   const normalized = await decodeGalleryImage(png);
-  assert.equal((await sharp(normalized).metadata()).format, 'webp');
+  const small = await sharp(normalized).metadata();
+  assert.deepEqual([small.format, small.width, small.height], ['webp', 2, 2]);
+  for (const [width, height] of [[3200, 1200], [1200, 3200]]) {
+    const source = await sharp({create: {width, height, channels: 3, background: '#456789'}}).jpeg().toBuffer();
+    const result = await sharp(await decodeGalleryImage(source)).metadata();
+    assert.deepEqual([result.format, result.width, result.height], ['webp', width / 2, height / 2]);
+  }
+  const sideways = await sharp({create: {width: 3200, height: 1200, channels: 3, background: '#456789'}})
+    .withMetadata({orientation: 6}).jpeg().toBuffer();
+  const upright = await sharp(await decodeGalleryImage(sideways)).metadata();
+  assert.deepEqual([upright.width, upright.height, upright.orientation], [600, 1600, undefined]);
   await assert.rejects(decodeGalleryImage(Buffer.from('<svg xmlns="http://www.w3.org/2000/svg" width="1" height="1"/>')));
   await assert.rejects(decodeGalleryImage(Buffer.from('not an image')));
 });

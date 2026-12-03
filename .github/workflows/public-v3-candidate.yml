@@ -135,4 +135,6 @@ jobs:
         if: env.MODE == 'production' || env.MODE == 'production-probe' || env.MODE == 'rollback'
         env:
           IMAGE_REF: ${{ steps.image.outputs.ref }}
+          GALLERY_ADMIN_UID: ${{ vars.NEDIQ_GALLERY_ADMIN_UID }}
+          GALLERY_SECRET_VERSION: ${{ vars.NEDIQ_GALLERY_SECRET_VERSION }}
         run: bash scripts/deploy-public-production.sh

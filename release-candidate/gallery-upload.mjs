@@ -72,5 +72,5 @@ export async function decodeGalleryImage(input) {
   const image = sharp(input, {limitInputPixels: 40_000_000, failOn: 'warning'});
   const {format, pages = 1} = await image.metadata();
   if (!['jpeg', 'png', 'webp'].includes(format) || pages !== 1) throw new Error('Unsupported image');
-  return image.rotate().webp({quality: 90}).toBuffer();
+  return image.rotate().resize({width: 1600, height: 1600, fit: "inside", withoutEnlargement: true}).webp({quality: 90}).toBuffer();
 }

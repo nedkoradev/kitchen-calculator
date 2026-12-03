@@ -130,7 +130,7 @@ export async function installGalleryUpload(getToken) {
   }
   addButton(document.getElementById('textureManagerOpen'));
   const materialGallery = () => {
-    const existing = document.getElementById('githubMaterialGallery');
+    const existing = document.getElementById('chooseMaterialPhoto');
     addButton(existing, url => {
       const input = document.getElementById('materialTextureUrl');
       if (!input) return;

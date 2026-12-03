@@ -106,9 +106,19 @@ fi
 rm -f "$metadata"
 trap - EXIT
 
+gallery=()
+gallery_env=
+if [[ -n "${GALLERY_ADMIN_UID:-}${GALLERY_SECRET_VERSION:-}" ]]; then
+  [[ "${GALLERY_ADMIN_UID:-}" =~ ^[A-Za-z0-9_-]{1,128}$ && "${GALLERY_SECRET_VERSION:-}" =~ ^[1-9][0-9]*$ ]] || {
+    echo 'Gallery requires both a Firebase UID and a numeric Secret Manager version.' >&2
+    exit 1
+  }
+  gallery_env=",NEDIQ_GALLERY_ADMIN_UID=$GALLERY_ADMIN_UID"
+  gallery=(--update-secrets "NEDIQ_GALLERY_GITHUB_TOKEN=nediq-gallery-github-token:$GALLERY_SECRET_VERSION")
+fi
 gcloud run deploy "$SERVICE" "${cloud[@]}" --image "$IMAGE_REF" --no-traffic --tag release-check \
   --revision-suffix "$suffix" --service-account "$RUNTIME_ACCOUNT" \
-  --update-env-vars "NEDIQ_RELEASE_SHA=$GITHUB_SHA,NEDIQ_RELEASE_DIGEST=$digest,NEDIQ_RELEASE_TIME=$(date -u +%FT%TZ),NEDIQ_RELEASE_RUN=$GITHUB_RUN_ID"
+  "${gallery[@]}" --update-env-vars "NEDIQ_RELEASE_SHA=$GITHUB_SHA,NEDIQ_RELEASE_DIGEST=$digest,NEDIQ_RELEASE_TIME=$(date -u +%FT%TZ),NEDIQ_RELEASE_RUN=$GITHUB_RUN_ID$gallery_env"
 ready "$revision" "$IMAGE_REF"
 after=$(describe)
 [[ "$(traffic <<< "$after")" == "$previous" ]]
