@@ -1,3 +1,4 @@
+import {createGalleryUpload, decodeGalleryImage} from '../release-candidate/gallery-upload.mjs';
 import {readFile} from 'node:fs/promises';
 import {createPublicDispatch, publicConfig} from '../release-candidate/public-access.mjs';
 import {createServer} from 'node:http';
@@ -30,5 +31,7 @@ if (!config) {
       new URL('../materials/default.json', import.meta.url), 'utf8'))})
     : restrictPilotDispatch(createWorkspaceService({db, verifyToken: createPilotVerifier(auth, config.uid, {report})}),
       config.uid, report);
-  await startWorkspaceHost({pilot: config, port, createPilotDispatch: () => dispatch});
+  const galleryUpload = config.public ? createGalleryUpload({auth, decode: decodeGalleryImage,
+    adminUid: process.env.NEDIQ_GALLERY_ADMIN_UID, credential: process.env.NEDIQ_GALLERY_GITHUB_TOKEN}) : null;
+  await startWorkspaceHost({pilot: config, port, galleryUpload, createPilotDispatch: () => dispatch});
 }
