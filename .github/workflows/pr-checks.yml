@@ -93,6 +93,7 @@ jobs:
           node tests/responsive-workspace-browser.cjs
           node tests/resize-handles-browser.cjs
           node tests/scene-context-menu-browser.cjs
+          node tests/shared-gallery-browser.cjs
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
