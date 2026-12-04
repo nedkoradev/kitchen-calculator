@@ -90,8 +90,8 @@ export async function startWorkspaceHost({enabled = false, port = 0, pilot = nul
         outgoing.writeHead(302, {location, 'cache-control': 'no-store'});
         return outgoing.end();
       }
-      if (path === '/staging-api' || path === '/gallery-upload') {
-        const handle = path === '/gallery-upload' ? galleryUpload : alternate?.endpoint ?? endpoint;
+      if (path === '/staging-api' || path === '/gallery-upload' || path === '/gallery-metadata') {
+        const handle = path === '/staging-api' ? alternate?.endpoint ?? endpoint : galleryUpload;
         if (!handle) return send(404, 'Disabled');
         const request = new Request(requestOrigin + path, {method: incoming.method, headers: incoming.headers,
           ...(['GET', 'HEAD'].includes(incoming.method) ? {} : {body: Readable.toWeb(incoming), duplex: 'half'})});
