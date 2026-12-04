@@ -1124,3 +1124,24 @@ body.ned-shell .v3SceneContext:popover-open > button {
 }
 
 body.ned-shell #inspectorPanel .inspectorFoot { display: none !important; }
+
+.v3SharedPhotoGallery .textureManagerCard > :is(a, button) {
+  display: block;
+  width: 100%;
+  color: inherit;
+  text-align: left;
+}
+.v3SharedPhotoGallery .textureManagerName {
+  display: block;
+  white-space: normal;
+}
+.v3SharedPhotoGallery .textureManagerCard label {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 5px;
+}
+body.v3SharedPhotos :is(#githubMaterialGallery, #uploadMaterialPhoto, #applianceLocalPhoto),
+body.v3SharedPhotos .materialPhotoHelp > p.projectHint {
+  display: none !important;
+}

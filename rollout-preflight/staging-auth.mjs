@@ -1,4 +1,4 @@
-import {installGalleryUpload} from '../release-candidate/gallery-client.mjs';
+import {installSharedPhotoGallery} from '../release-candidate/gallery-client.mjs';
 import {installLanguageControl, installWorkspaceLanguage, t, translateMarkup} from '../release-candidate/i18n.mjs';
 import {createV3SharingStore} from '../release-candidate/sharing.mjs';
 import {installSharingUI} from '../sharing-ui.mjs';
@@ -155,7 +155,7 @@ export async function startStagingAuth({authOrigin, pilot, materialsReady, activ
       initialScope: scope, startingDocument, panels, legacy: pilot?.public === true});
     document.getElementById('headerRight').prepend(panel);
     session = {uid: user.uid, ...integration};
-    if (pilot?.public) void installGalleryUpload(() => storeToken(user.uid));
+    if (pilot?.public) installSharedPhotoGallery(() => storeToken(user.uid));
     for (const selector of ['#documentMenus', '#mainNavigation', '#shellMenus']) {
       const node = document.querySelector(selector);
       if (node) node.inert = false;

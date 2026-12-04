@@ -1,6 +1,15 @@
 // Stage 1: application chrome and workspace commands. Report data and Help
 // content have their own translation scope and are kept out of this pass.
 export const english = Object.freeze({
+  'Обща галерия': 'Shared photo gallery',
+  'Вертикален': 'Vertical',
+  'Хоризонтален': 'Horizontal',
+  'Добави снимки': 'Add photos',
+  'Фладер в снимката': 'Grain in the photo',
+  'Посоката на фладера е запазена.': 'Grain direction saved.',
+  'Посоката на фладера не беше запазена.': 'Grain direction could not be saved.',
+  'Част от снимките не можаха да се заредят.': 'Some photos could not be loaded.',
+
   'Влез отново, за да качиш снимка.': 'Sign in again to upload a photo.',
   'Този акаунт няма право да качва общи снимки.': 'This account cannot upload shared photos.',
   'Файлът трябва да е валидна JPG, PNG или WebP снимка до 40 мегапиксела.': 'Use a valid JPG, PNG, or WebP image up to 40 megapixels.',
