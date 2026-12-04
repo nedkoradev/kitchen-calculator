@@ -122,7 +122,7 @@ function preservesContacts(before,after,axis,pairs){
  }
  return true;
 }
-export function resize(parts,obstacles,room,dim,wanted){
+export function resize(parts,obstacles,room,dim,wanted,{movingSign=1}={}){
  const axis={w:'x',h:'y',d:'z'}[dim];
  if(!axis||!Number.isFinite(wanted)||wanted<=0||!parts.length)return copy(parts);
  const original=copy(parts),b=bounds(parts,axis),oldSize=b.max-b.min;
@@ -130,12 +130,18 @@ export function resize(parts,obstacles,room,dim,wanted){
  const target=Math.max(1,Math.min(Math.round(wanted),Math.max(Math.round(oldSize),Math.floor(limit))));
  if(Math.abs(target-oldSize)<EPS)return original;
  const plan=resizePlan(original,obstacles,axis),direction=Math.sign(target-oldSize);
+ const anchorOppositeFace=candidate=>{
+  if(movingSign!==-1)return;
+  const offset=b.max-bounds(candidate,axis).max;
+  for(const part of candidate)part[axis]+=offset;
+ };
  const candidateAt=(size,affineOnly=false)=>{
   const candidate=copy(original);
   if(parts.length===1){
    if(parts[0].locks?.[dim])return null;
    candidate[0][dim]=size;candidate[0][axis]=b.min+size/2;
   }else if(!resizeStructure(candidate,dim,size,undefined,affineOnly))return null;
+  anchorOppositeFace(candidate);
   if(candidate.some((p,i)=>!Number.isInteger(p[dim])||p[dim]<1||(p.locks?.[dim]&&p[dim]!==original[i][dim])))return null;
   return candidate;
  };
@@ -154,8 +160,11 @@ export function resize(parts,obstacles,room,dim,wanted){
  // for ordinary cabinets with sliding locked interior partitions as well.
  if(target>oldSize&&Number.isInteger(oldSize)&&!original.every(p=>p.locks?.[dim])&&!original.some(p=>p.assemblyStack?.some(Boolean))){
   const rounded=copy(original),affineKeys=new Set(original.map(p=>p.key));
-  if(resizeCandidate(rounded,dim,target,false,affineKeys)&&rounded.every(p=>Number.isInteger(p[dim])&&p[dim]>0)&&
-    safeRoundedGrowth(original,rounded,room,plan,affineKeys))return rounded;
+  if(resizeCandidate(rounded,dim,target,false,affineKeys)&&rounded.every(p=>Number.isInteger(p[dim])&&p[dim]>0)){
+   const canCertify=movingSign!==-1||Math.abs(bounds(rounded,axis).max-b.min-target)<EPS;
+   anchorOppositeFace(rounded);
+   if(canCertify&&safeRoundedGrowth(original,rounded,room,plan,affineKeys))return rounded;
+  }
  }
  let result=original;
  // Piecewise/rounded mappings retain swept one-mm steps. Pair filtering keeps

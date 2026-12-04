@@ -322,3 +322,27 @@ test('grid alignment tries the other safe side and rejects a trapped fractional 
  const aligned=snapPositionToMillimetres([p],[right],room,['x']);assert.equal(aligned[0].x,.5);assert.equal(aligned[0].w,101);
  const left=part('left',{x:-99.75,y:300});assert.equal(snapPositionToMillimetres([p],[left,right],room,['x']),null);
 });
+
+test('drag resize fixes the opposite face along all three axes for panels and groups',()=>{
+ const clearance={w:2000,h:2000,d:2000};
+ for(const [axis,dim] of [['x','w'],['y','h'],['z','d']]){
+  const panel={key:'a',x:200,y:500,z:200,w:100,h:100,d:100};
+  const second={...panel,key:'b',[axis]:panel[axis]+200};
+  for(const parts of [[panel],[panel,second]]){
+   const before=bounds(parts,axis),size=before.max-before.min;
+   for(const movingSign of [-1,1]){
+    const fixed=movingSign<0?'max':'min',moving=movingSign<0?'min':'max';
+    for(const delta of [-30,30]){
+     const result=resize(parts,[],clearance,dim,size+delta,{movingSign});
+     const after=bounds(result,axis);
+     assert.equal(after[fixed],before[fixed],axis+' fixed '+fixed);
+     assert.equal(after[moving],before[moving]+movingSign*delta,axis+' moving '+moving);
+    }
+    const blocker={...panel,key:'blocker',[axis]:before[moving]+movingSign*65};
+    const blocked=bounds(resize(parts,[blocker],clearance,dim,size+70,{movingSign}),axis);
+    assert.equal(blocked[fixed],before[fixed]);
+    assert.equal(blocked[moving],before[moving]+movingSign*15);
+   }
+  }
+ }
+});
