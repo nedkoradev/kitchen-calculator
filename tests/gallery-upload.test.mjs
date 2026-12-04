@@ -74,3 +74,46 @@ test('upstream failures expose fixed categories without logging tokens, URLs or 
     assert.deepEqual(reports, [{reason: error, upstreamStatus: status}]);
   }
 });
+
+test('admin can rename and hide while the original name and image URL are retained', async () => {
+  let metadata;
+  const sha = 'a'.repeat(40);
+  const writes = [];
+  const handle = createGalleryUpload({
+    adminUid: 'owner', credential: 'fixture-secret', decode: async bytes => bytes,
+    auth: {verifyIdToken: async uid => ({uid, email_verified:true, firebase:{sign_in_provider:'google.com'}})},
+    fetcher: async (url, options) => {
+      if (!url.includes('/gallery-metadata.json')) {
+        writes.push(options.method);
+        assert.equal(options.method, 'PUT');
+        return new Response(null,{status:201});
+      }
+      if (!options.method) {
+        if (!metadata) return new Response(null,{status:404});
+        const data = Buffer.from(JSON.stringify(metadata));
+        return Response.json({sha, size:data.length, encoding:'base64', content:data.toString('base64')});
+      }
+      assert.equal(options.method,'PUT');
+      const body = JSON.parse(options.body);
+      if (metadata) assert.equal(body.sha,sha);
+      metadata = JSON.parse(Buffer.from(body.content,'base64'));
+      return new Response(null,{status:200});
+    },
+  });
+  const image = new Request(origin+'/gallery-upload',{method:'POST',
+    headers:{origin,authorization:'Bearer owner','x-nediq-photo-name':encodeURIComponent('Хладилник.jpg')},body:fixture});
+  const result = await handle(image,origin);
+  assert.equal(result.status,201);
+  const {url,entry} = await result.json();
+  assert.equal(entry.originalName,'Хладилник.jpg');
+  const endpoint = origin+'/gallery-metadata';
+  const edit = (uid, action, name, address = url) => handle(new Request(endpoint,{method:'POST',
+    headers:{origin,authorization:'Bearer '+uid},body:JSON.stringify({action,name,url:address})}),origin);
+  assert.equal((await edit('other','hide')).status,403);
+  assert.equal((await edit('owner','hide',undefined,'https://other.invalid/img.jpg')).status,400);
+  assert.equal((await edit('owner','rename','Хладилник Gorenje')).status,200);
+  assert.equal((await edit('owner','hide')).status,200);
+  const manifest = await handle(new Request(endpoint),origin);
+  assert.deepEqual(await manifest.json(),{[url]:{originalName:'Хладилник.jpg',name:'Хладилник Gorenje',hidden:true}});
+  assert.deepEqual(writes,['PUT'],'No mutation deletes or rewrites the image file');
+});

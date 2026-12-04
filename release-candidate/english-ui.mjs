@@ -1,6 +1,13 @@
 // Stage 1: application chrome and workspace commands. Report data and Help
 // content have their own translation scope and are kept out of this pass.
 export const english = Object.freeze({
+  'Ново име на снимката': 'New photo name',
+  'Името на снимката е запазено.': 'Photo name saved.',
+  'Снимката е скрита от галерията.': 'The photo is hidden from the gallery.',
+  'Снимката ще бъде скрита от галерията. Текущите ѝ адреси ще продължат да работят.': 'The photo will be hidden from the gallery. Its existing URLs will still work.',
+  'Промяната в галерията не беше запазена. Опитай отново.': 'The gallery change was not saved. Try again.',
+  'Името на снимката е невалидно.': 'The photo name is invalid.',
+
   'Обща галерия': 'Shared photo gallery',
   'Вертикален': 'Vertical',
   'Хоризонтален': 'Horizontal',

@@ -1,9 +1,12 @@
 import {t} from './i18n.mjs';
+import {decorateAction} from '../icons.mjs';
+import {nedConfirmAction, nedPromptName} from '../ui-messages.mjs';
+import {galleryImages as imageBase, refrigeratorUrl, validGalleryUrl} from './gallery-metadata.mjs';
 import {photoOrientation, setPhotoOrientation} from '../photo-orientation.mjs';
 
 const endpoint = '/gallery-upload';
 const listing = 'https://api.github.com/repos/nedkoradev/nediq-gallery/git/trees/main?recursive=1';
-const imageBase = 'https://raw.githubusercontent.com/nedkoradev/nediq-gallery/main/photos/';
+const metadataEndpoint = '/gallery-metadata';
 const commonPath = 'materials/textures/';
 const legacyListing = 'https://api.github.com/repos/nedkoradev/kitchen-calculator/contents/materials/textures?ref=main';
 const legacyImageBase = 'https://raw.githubusercontent.com/nedkoradev/kitchen-calculator/main/';
@@ -21,6 +24,8 @@ const uploadErrors = {
   'github-rejected': 'GitHub отхвърли записа. Провери правилата на клона main.',
   'github-rate-limit': 'Достигнат е лимитът за заявки към GitHub. Опитай по-късно.',
   'github-timeout': 'GitHub не отговори навреме. Опитай отново.',
+  'metadata-unavailable': 'Промяната в галерията не беше запазена. Опитай отново.',
+  'invalid-metadata': 'Името на снимката е невалидно.',
   'github-network': 'Сървърът не успя да се свърже с GitHub. Опитай отново.',
 };
 
@@ -55,12 +60,27 @@ export function installSharedPhotoGallery(getToken) {
     status.setAttribute('role', 'status');
     const grid = node('div');
     grid.className = 'textureManagerGrid';
-    dialog.append(head, status, grid);
+    const actions = node('div');
+    actions.className = 'textureManagerActions';
+    const refresh = decorateAction(node('button'), 'refresh', t('Обнови'), {iconOnly:true});
+    actions.append(refresh);
+    dialog.append(head, actions, status, grid);
     dialog.onclose = () => dialog.remove();
     document.body.append(dialog);
     dialog.showModal();
     const images = new Set();
-    function add(url, name, prepend = false) {
+    const uploaded = new Map();
+    const admin = canUpload();
+    let pendingChanges = 0;
+    async function change(url, action, name) {
+      const result = await fetch(metadataEndpoint, {method: 'POST',
+        headers: await authorizedHeaders({'content-type': 'application/json'}),
+        body: JSON.stringify({url, action, name})});
+      if (!result.ok) throw new Error('metadata-unavailable');
+    }
+    function add(url, fallbackName, entry, prepend = false) {
+      if (!validGalleryUrl(url) || entry?.hidden) return;
+      const name = entry?.name ?? entry?.originalName ?? (url === refrigeratorUrl ? 'Хладилник Gorenje' : fallbackName);
       if (images.has(url)) return;
       images.add(url);
       const tile = node('div');
@@ -99,12 +119,54 @@ export function installSharedPhotoGallery(getToken) {
         }
       };
       label.append(direction);
-      tile.append(link, label);
+      const row = node('div');
+      row.className = 'textureManagerActions';
+      const view = decorateAction(node('a'), 'open', t('Отвори'), {iconOnly:true});
+      view.href = url;
+      view.target = '_blank';
+      view.rel = 'noopener noreferrer';
+      row.append(view);
+      void admin.then(allowed => {
+        if (!allowed || !dialog.open) return;
+        const rename = decorateAction(node('button'), 'edit', t('Преименувай'), {iconOnly:true});
+        const remove = decorateAction(node('button'), 'trash', t('Изтрий'), {iconOnly:true});
+        const apply = async (action, next) => {
+          pendingChanges++;
+          refresh.disabled = rename.disabled = remove.disabled = true;
+          try {
+            await change(url, action, next);
+            if (action === 'hide') {
+              tile.remove();
+              images.delete(url);
+              uploaded.delete(url);
+              status.textContent = t('Снимката е скрита от галерията.');
+            } else {
+              caption.textContent = next;
+              status.textContent = t('Името на снимката е запазено.');
+            }
+          } catch { status.textContent = t(uploadErrors['metadata-unavailable']); }
+          finally {
+            rename.disabled = remove.disabled = false;
+            refresh.disabled = --pendingChanges > 0;
+          }
+        };
+        rename.onclick = async () => {
+          const next = await nedPromptName(t('Ново име на снимката'), caption.textContent,
+            {heading:t('Преименувай'), okLabel:t('Запази')});
+          if (next?.trim() && next.trim() !== caption.textContent) await apply('rename', next.trim());
+        };
+        remove.onclick = async () => {
+          if (await nedConfirmAction(t('Снимката ще бъде скрита от галерията. Текущите ѝ адреси ще продължат да работят.'),
+            t('Потвърждение за изтриване'), t('Изтрий'))) await apply('hide');
+        };
+        row.append(rename, remove);
+      });
+      tile.append(link, label, row);
       if (prepend) grid.prepend(tile);
       else grid.append(tile);
     }
     void (async () => {
-      if (!await canUpload() || !dialog.open) return;
+      if (!await admin || !dialog.open) return;
       const file = node('input');
       file.type = 'file';
       file.accept = 'image/jpeg,image/png,image/webp';
@@ -113,7 +175,8 @@ export function installSharedPhotoGallery(getToken) {
       const upload = node('button', t('Добави снимки'));
       const progress = node('progress');
       progress.hidden = true;
-      status.before(node('p', t('Качените тук снимки са публични.')), file, upload, progress);
+      actions.append(file, upload, progress);
+      status.before(node('p', t('Качените тук снимки са публични.')));
       upload.onclick = () => file.click();
       file.onchange = async () => {
         const image = file.files[0];
@@ -126,7 +189,8 @@ export function installSharedPhotoGallery(getToken) {
         upload.disabled = file.disabled = true;
         progress.hidden = false;
         try {
-          const headers = await authorizedHeaders({'content-type': 'application/octet-stream'});
+          const headers = await authorizedHeaders({'content-type': 'application/octet-stream',
+            'x-nediq-photo-name': encodeURIComponent(image.name)});
           const result = await new Promise((resolve, reject) => {
             const xhr = new XMLHttpRequest();
             xhr.open('POST', endpoint);
@@ -144,9 +208,10 @@ export function installSharedPhotoGallery(getToken) {
             xhr.send(image);
           });
           if (!result?.url?.startsWith(imageBase)) throw new Error('Unexpected image URL');
-          add(result.url, image.name, true);
+          uploaded.set(result.url, image.name);
+          add(result.url, image.name, result.entry, true);
           file.value = '';
-          status.textContent = t('Снимката е качена.');
+          status.textContent = t(result.entry?.hidden ? 'Снимката е скрита от галерията.' : 'Снимката е качена.');
         } catch (error) {
           status.textContent = t(Object.hasOwn(uploadErrors, error.message) ? uploadErrors[error.message]
             : 'Качването не беше потвърдено. Опитай отново.');
@@ -164,26 +229,42 @@ export function installSharedPhotoGallery(getToken) {
       if (!response.ok) throw new Error('Gallery unavailable');
       return response.json();
     };
-    const [legacy, shared] = await Promise.allSettled([
-      request(legacyListing).then(files => {
-        if (!Array.isArray(files)) throw new Error('Legacy gallery unavailable');
-        return files.filter(file => file.type === 'file' && /\.(?:jpe?g|png|webp)$/i.test(file.name))
-          .map(({name}) => [commonPath + encodeURIComponent(name), name]);
-      }),
-      request(listing).then(data => {
-        if (!Array.isArray(data.tree) || data.truncated) throw new Error('Gallery unavailable');
-        return data.tree.filter(entry => entry.type === 'blob' && /^photos\/[a-f0-9]{64}\.webp$/.test(entry.path))
-          .map(({path}) => [imageBase + path.slice(7), path.slice(7)]);
-      }),
-    ]);
-    if (!dialog.open) return;
-    for (const result of [legacy, shared]) {
-      if (result.status === 'fulfilled') for (const [url, name] of result.value) add(url, name);
+    async function load() {
+      refresh.disabled = true;
+      grid.inert = true;
+      status.textContent = t('Зареждане на снимките…');
+      const [legacy, shared, metadata] = await Promise.allSettled([
+        request(legacyListing).then(files => {
+          if (!Array.isArray(files)) throw new Error('Legacy gallery unavailable');
+          return files.filter(file => file.type === 'file' && /\.(?:jpe?g|png|webp)$/i.test(file.name))
+            .map(({name}) => [commonPath + encodeURIComponent(name), name]);
+        }),
+        request(listing).then(data => {
+          if (!Array.isArray(data.tree) || data.truncated) throw new Error('Gallery unavailable');
+          return data.tree.filter(entry => entry.type === 'blob' && /^photos\/[a-f0-9]{64}\.webp$/.test(entry.path))
+            .map(({path}) => [imageBase + path.slice(7), path.slice(7)]);
+        }),
+        request(metadataEndpoint),
+      ]);
+      if (!dialog.open) return;
+      refresh.disabled = false;
+      grid.inert = false;
+      images.clear();
+      grid.replaceChildren();
+      if (metadata.status === 'rejected') {
+        status.textContent = t('Общите снимки не можаха да се заредят.');
+        return;
+      }
+      for (const result of [legacy, shared]) {
+        if (result.status === 'fulfilled') for (const [url, name] of result.value) add(url, name, metadata.value[url]);
+      }
+      for (const [url, name] of uploaded) add(url, name, metadata.value[url], true);
+      if (legacy.status === 'rejected' || shared.status === 'rejected') {
+        status.textContent = t(images.size ? 'Част от снимките не можаха да се заредят.' : 'Общите снимки не можаха да се заредят.');
+      } else status.textContent = images.size ? '' : t('Все още няма качени общи снимки.');
     }
-    if (status.textContent !== t('Зареждане на снимките…')) return;
-    if (legacy.status === 'rejected' || shared.status === 'rejected') {
-      status.textContent = t(images.size ? 'Част от снимките не можаха да се заредят.' : 'Общите снимки не можаха да се заредят.');
-    } else status.textContent = images.size ? '' : t('Все още няма качени общи снимки.');
+    refresh.onclick = () => void load();
+    void load();
   }
 
   document.addEventListener('click', event => {
