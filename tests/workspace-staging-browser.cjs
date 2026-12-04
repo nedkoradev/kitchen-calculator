@@ -421,7 +421,8 @@ const path = require('node:path');
     await page.locator('#mobileInspectorClose').click();
     assert.equal(await page.locator('#inspectorPanel').isVisible(), false);
     await outline.getByRole('button', {name:'Групи', exact:true}).click();
-    await outline.locator('.nedDialogClose').click();
+    await page.keyboard.press('Escape');
+    await outline.waitFor({state:'hidden'});
     await page.setViewportSize({width:1400,height:900});
     await page.locator('#structureToggle').click();
     assert.deepEqual(await page.evaluate(() => JSON.parse(localStorage.getItem('nediq.v3.structure.placement'))),
