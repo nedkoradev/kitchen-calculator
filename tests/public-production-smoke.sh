@@ -29,11 +29,21 @@ case "$2 $3" in
     ;;
   'revisions describe')
     [[ "$FAILURE" != revision ]] || exit 1
-    jq -cn --arg image "$IMAGE_REF" --arg account "$RUNTIME_ACCOUNT" '{spec:{serviceAccountName:$account,
-      containers:[{image:$image}]},status:{conditions:[{type:"Ready",status:"True"}]}}'
+    binding=
+    if [[ "$4" == "$NEW" && -f "$STATE.secret" ]]; then binding=$(cat "$STATE.secret"); fi
+    if [[ "$FAILURE" == secret-version && -n "$binding" ]]; then binding=1; fi
+    jq -cn --arg image "$IMAGE_REF" --arg account "$RUNTIME_ACCOUNT" --arg key "$binding" '{spec:{serviceAccountName:$account,
+      containers:[{image:$image,env:(if $key == "" then [] else [{name:"NEDIQ_GALLERY_GITHUB_TOKEN",
+        valueFrom:{secretKeyRef:{name:"nediq-gallery-github-token",key:$key}}}] end)}]},
+      status:{conditions:[{type:"Ready",status:"True"}]}}'
     ;;
   "deploy $SERVICE")
     [[ " $* " == *' --no-traffic '* && " $* " == *' --tag release-check '* ]]
+    for arg in "$@"; do
+      if [[ "$arg" == NEDIQ_GALLERY_GITHUB_TOKEN=nediq-gallery-github-token:* ]]; then
+        printf '%s' "${arg##*:}" >"$STATE.secret"
+      fi
+    done
     touch "$STATE.tag"
     ;;
   'services update-traffic')
@@ -69,6 +79,9 @@ case "$url" in
   https://release-check---*/release.json)
     [[ "$FAILURE" != probe ]] || exit 22
     ;;
+  https://nediq.eu/gallery-upload)
+    if [[ "$FAILURE" == gallery-inactive ]]; then printf '%s' '{"enabled":false}'; else printf '%s' '{"enabled":true}'; fi
+    exit;;
   https://nediq.eu/staging-api) printf 401; exit;;
   https://nediq.eu/)
     version="$PREVIOUS_VERSION"
@@ -92,7 +105,7 @@ export PATH="$scratch:$PATH"
 scenario() {
   export MODE="$1" FAILURE="$2" PREVIOUS_VERSION="${5:-3.0.0}" PREVIOUS_STATUS="${6:-404}"
   printf '%s' "$OLD" >"$STATE"
-  rm -f "$STATE.tag" "$STATE.transitions"
+  rm -f "$STATE.tag" "$STATE.transitions" "$STATE.secret"
   local actual=0
   bash scripts/deploy-public-production.sh || actual=$?
   [[ "$actual" == "$3" && "$(cat "$STATE")" == "$4" ]]
@@ -128,6 +141,23 @@ scenario production none 1 "$OLD" 3.0.0 503
 [[ ! -e "$STATE.tag" ]]
 grep -q "Restored $OLD" "$GITHUB_STEP_SUMMARY"
 echo 'PASS production probe, fail-before-promotion, promotion and rollback'
+
+export GALLERY_ADMIN_UID=gallery-admin GALLERY_SECRET_VERSION=1
+scenario production none 0 "$NEW"
+[[ "$(cat "$STATE.secret")" == 2 ]]
+grep -q 'verified with gallery secret nediq-gallery-github-token version 2' "$GITHUB_STEP_SUMMARY"
+scenario production secret-version 1 "$OLD"
+[[ ! -e "$STATE.transitions" ]]
+scenario production gallery-inactive 1 "$OLD"
+[[ "$(cat "$STATE.transitions")" == "$NEW"$'\n'"$OLD" ]]
+unset GALLERY_SECRET_VERSION
+scenario production-probe none 0 "$OLD"
+[[ "$(cat "$STATE.secret")" == 2 ]]
+export GALLERY_SECRET_VERSION=3
+scenario production none 0 "$NEW"
+[[ "$(cat "$STATE.secret")" == 3 ]]
+unset GALLERY_ADMIN_UID GALLERY_SECRET_VERSION
+echo 'PASS gallery secret rotation, binding verification and gallery activation before release confirmation'
 
 export ROLLBACK_REVISION="$OLD" MODE=rollback FAILURE=none
 printf '%s' "$NEW" >"$STATE"

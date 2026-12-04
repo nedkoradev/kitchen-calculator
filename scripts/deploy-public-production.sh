@@ -108,18 +108,43 @@ trap - EXIT
 
 gallery=()
 gallery_env=
-if [[ -n "${GALLERY_ADMIN_UID:-}${GALLERY_SECRET_VERSION:-}" ]]; then
-  [[ "${GALLERY_ADMIN_UID:-}" =~ ^[A-Za-z0-9_-]{1,128}$ && "${GALLERY_SECRET_VERSION:-}" =~ ^[1-9][0-9]*$ ]] || {
-    echo 'Gallery requires both a Firebase UID and a numeric Secret Manager version.' >&2
+gallery_secret_name=nediq-gallery-github-token
+gallery_secret_version=${GALLERY_SECRET_VERSION:-}
+if [[ -n "${GALLERY_ADMIN_UID:-}$gallery_secret_version" ]]; then
+  [[ "${GALLERY_ADMIN_UID:-}" =~ ^[A-Za-z0-9_-]{1,128}$ &&
+    ( -z "$gallery_secret_version" || "$gallery_secret_version" =~ ^[1-9][0-9]*$ ) ]] || {
+    echo 'Gallery requires a Firebase UID and a valid numeric Secret Manager version.' >&2
     exit 1
   }
+  # Version 1 was retired. A stale environment variable must not rebind it.
+  if [[ -z "$gallery_secret_version" || "$gallery_secret_version" == 1 ]]; then
+    gallery_secret_version=2
+  fi
   gallery_env=",NEDIQ_GALLERY_ADMIN_UID=$GALLERY_ADMIN_UID"
-  gallery=(--update-secrets "NEDIQ_GALLERY_GITHUB_TOKEN=nediq-gallery-github-token:$GALLERY_SECRET_VERSION")
+  gallery=(--update-secrets "NEDIQ_GALLERY_GITHUB_TOKEN=$gallery_secret_name:$gallery_secret_version")
 fi
+
+verify_gallery_binding() {
+  [[ -n "$gallery_secret_version" ]] || return 0
+  gcloud run revisions describe "$revision" "${cloud[@]}" --format=json |
+    jq -e --arg name "$gallery_secret_name" --arg version "$gallery_secret_version" '
+      [.spec.containers[0].env[] | select(.name == "NEDIQ_GALLERY_GITHUB_TOKEN")] as $bindings |
+      ($bindings | length) == 1 and
+      $bindings[0].valueFrom.secretKeyRef.name == $name and
+      $bindings[0].valueFrom.secretKeyRef.key == $version' >/dev/null
+}
 gcloud run deploy "$SERVICE" "${cloud[@]}" --image "$IMAGE_REF" --no-traffic --tag release-check \
   --revision-suffix "$suffix" --service-account "$RUNTIME_ACCOUNT" \
   "${gallery[@]}" --update-env-vars "NEDIQ_RELEASE_SHA=$GITHUB_SHA,NEDIQ_RELEASE_DIGEST=$digest,NEDIQ_RELEASE_TIME=$(date -u +%FT%TZ),NEDIQ_RELEASE_RUN=$GITHUB_RUN_ID$gallery_env"
 ready "$revision" "$IMAGE_REF"
+if ! verify_gallery_binding; then
+  echo 'Candidate revision does not reference the expected gallery secret version. No traffic was changed.' >&2
+  exit 1
+fi
+if [[ -n "$gallery_secret_version" ]]; then
+  printf 'Cloud Run revision %s verified with gallery secret %s version %s.\n' \
+    "$revision" "$gallery_secret_name" "$gallery_secret_version" | tee -a "$GITHUB_STEP_SUMMARY"
+fi
 after=$(describe)
 [[ "$(traffic <<< "$after")" == "$previous" ]]
 jq -e --arg revision "$revision" --arg url "$probe" '
@@ -159,7 +184,8 @@ route "$revision"
 verified=false
 for ((attempt=0; attempt<12; attempt++)); do
   if [[ "$(describe | traffic)" == "$revision" ]] && matches_release "$site" && live_smoke "$site" &&
-    [[ "$(ui_version "$site")" == "$version" ]]; then
+    [[ "$(ui_version "$site")" == "$version" ]] &&
+    { [[ -z "$gallery_secret_version" ]] || "${http[@]}" "$site/gallery-upload" | jq -e '.enabled == true' >/dev/null; }; then
     verified=true
     break
   fi
