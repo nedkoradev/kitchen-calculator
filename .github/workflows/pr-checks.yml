@@ -91,6 +91,7 @@ jobs:
           node tests/workspace-ui-browser.cjs
           node tests/workspace-real-editor-browser.cjs
           node tests/responsive-workspace-browser.cjs
+          node tests/resize-handles-browser.cjs
       - uses: actions/setup-java@v4
         with:
           distribution: temurin

@@ -63,8 +63,6 @@ function buildPreview(source, {enabled, settings}) {
     ["  delete clone.constructorCabinet;", "  delete clone.constructorCabinet;\n  if(!newAssembly)delete clone.groupProperties;"],
     ["  if(p.locks){p.locks.w=ld;p.locks.d=lw}", "  if(p.locks){p.locks.w=ld;p.locks.d=lw}\n  if(members.length>1||p.assembly&&!singleMemberSelection)rotateGroupLocks(p);"],
     ["   const marker=new THREE.Mesh(new THREE.SphereGeometry(13,", "   if(itemProperties(selectedPart,true).locks?.[{x:'w',y:'h',z:'d'}[axis]])continue;\n   const marker=new THREE.Mesh(new THREE.SphereGeometry(13,"],
-    [" for(const axis of ['x','y','z'])for(const sign of [-1,1]){\n  const point=new THREE.Vector3(axis==='x'?(sign<0?bounds.x.min",
-      " for(const axis of ['x','y','z'])for(const sign of [-1,1]){\n  if(itemProperties(p,true).locks?.[{x:'w',y:'h',z:'d'}[axis]])continue;\n  const point=new THREE.Vector3(axis==='x'?(sign<0?bounds.x.min"],
   ];
   const extraCosts = [
     ["costRows.push(['Кантове','','','','','','']);", "costRows.push(['Кантове/Разкрой/Услуги/','','','','','','']);costRows.push(['Кантове','','','','','','']);"],
