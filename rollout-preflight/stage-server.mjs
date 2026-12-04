@@ -100,6 +100,11 @@ export async function startWorkspaceHost({enabled = false, port = 0, pilot = nul
         return outgoing.end(Buffer.from(await response.arrayBuffer()));
       }
       if (incoming.method !== 'GET') return send(405, 'Read-only preview');
+      if (path === '/repository-space.json' && pilot?.public) {
+        outgoing.writeHead(302, {location: new URL('repository-space.json', fallbackUrl).href,
+          'cache-control': 'no-store'});
+        return outgoing.end();
+      }
       if (path === '/release.json' && pilot?.release) {
         return send(200, JSON.stringify(pilot.release), 'application/json');
       }

@@ -1,9 +1,24 @@
 import {t} from './i18n.mjs';
 
 const endpoint = '/gallery-upload';
-const listing = 'https://api.github.com/repos/nedkoradev/nediq-gallery/contents/photos?ref=main';
+const listing = 'https://api.github.com/repos/nedkoradev/nediq-gallery/git/trees/main?recursive=1';
 const imageBase = 'https://raw.githubusercontent.com/nedkoradev/nediq-gallery/main/photos/';
 const galleryLabel = 'Нови общи снимки';
+const uploadErrors = {
+  '401': 'Влез отново, за да качиш снимка.',
+  '403': 'Този акаунт няма право да качва общи снимки.',
+  'too-large': 'Максималният размер е 10 MiB.',
+  'invalid-image': 'Файлът трябва да е валидна JPG, PNG или WebP снимка до 40 мегапиксела.',
+  busy: 'Вече се качва снимка. Изчакай и опитай отново.',
+  'github-credential': 'GitHub отхвърли сървърния токен на галерията.',
+  'github-forbidden': 'GitHub отказа запис. Провери правата на токена и правилата на хранилището.',
+  'github-repository': 'GitHub не намери хранилището или текущият токен няма достъп до него.',
+  'github-conflict': 'GitHub върна конфликт при запис. Опитай отново.',
+  'github-rejected': 'GitHub отхвърли записа. Провери правилата на клона main.',
+  'github-rate-limit': 'Достигнат е лимитът за заявки към GitHub. Опитай по-късно.',
+  'github-timeout': 'GitHub не отговори навреме. Опитай отново.',
+  'github-network': 'Сървърът не успя да се свърже с GitHub. Опитай отново.',
+};
 
 function node(tag, text) {
   const element = document.createElement(tag);
@@ -94,15 +109,20 @@ export async function installGalleryUpload(getToken) {
               if (event.lengthComputable) progress.value = event.loaded / event.total;
             };
             xhr.upload.onload = () => progress.removeAttribute('value');
-            xhr.onload = () => xhr.status < 300 ? resolve(xhr.response) : reject();
-            xhr.onerror = xhr.ontimeout = () => reject();
+            xhr.onload = () => xhr.status >= 200 && xhr.status < 300 ? resolve(xhr.response)
+              : reject(new Error(xhr.response?.error ?? String(xhr.status)));
+            xhr.onerror = () => reject(new Error('github-network'));
+            xhr.ontimeout = () => reject(new Error('github-timeout'));
             xhr.send(image);
           });
           if (!result?.url?.startsWith(imageBase)) throw new Error('Unexpected image URL');
           add(result.url, true);
           file.value = '';
           status.textContent = t('Снимката е качена.');
-        } catch { status.textContent = t('Снимката не беше качена. Провери формата и опитай отново.'); }
+        } catch (error) {
+          status.textContent = t(Object.hasOwn(uploadErrors, error.message) ? uploadErrors[error.message]
+            : 'Качването не беше потвърдено. Опитай отново.');
+        }
         finally {
           upload.disabled = file.disabled = false;
           progress.hidden = true;
@@ -112,10 +132,11 @@ export async function installGalleryUpload(getToken) {
     })();
     try {
       const response = await fetch(listing, {cache: 'no-store'});
-      const files = response.status === 404 ? [] : await response.json();
-      if (!Array.isArray(files)) throw new Error('Gallery unavailable');
-      for (const file of files) {
-        if (file.type === 'file' && /^[a-f0-9]{64}\.webp$/.test(file.name)) add(imageBase + file.name);
+      if (!response.ok) throw new Error('Gallery unavailable');
+      const data = await response.json();
+      if (!Array.isArray(data.tree) || data.truncated) throw new Error('Gallery unavailable');
+      for (const entry of data.tree) {
+        if (entry.type === 'blob' && /^photos\/[a-f0-9]{64}\.webp$/.test(entry.path)) add(imageBase + entry.path.slice(7));
       }
       status.textContent = images.size ? '' : t('Все още няма качени общи снимки.');
     } catch { status.textContent = t('Общите снимки не можаха да се заредят.'); }
