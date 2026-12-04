@@ -52,3 +52,25 @@ test('gallery requires decodable images and normalizes them to WebP', async () =
   await assert.rejects(decodeGalleryImage(Buffer.from('<svg xmlns="http://www.w3.org/2000/svg" width="1" height="1"/>')));
   await assert.rejects(decodeGalleryImage(Buffer.from('not an image')));
 });
+
+test('upstream failures expose fixed categories without logging tokens, URLs or response bodies', async () => {
+  for (const [status, error] of [[401, 'github-credential'], [403, 'github-forbidden'],
+    [404, 'github-repository'], [409, 'github-conflict'], [422, 'github-rejected'],
+    [429, 'github-rate-limit'], [503, 'github-unavailable']]) {
+    const reports = [];
+    const handle = createGalleryUpload({
+      adminUid: 'owner', credential: 'fixture-secret\n', decode: async bytes => bytes,
+      auth: {verifyIdToken: async () => ({uid: 'owner', email_verified: true,
+        firebase: {sign_in_provider: 'google.com'}})},
+      fetcher: async (_, options) => {
+        assert.equal(options.headers.authorization, 'Bearer fixture-secret');
+        return new Response('private upstream details', {status: options.method === 'PUT' ? status : 404});
+      },
+      report: details => reports.push(details),
+    });
+    const result = await handle(request('owner', fixture), origin);
+    assert.equal(result.status, 502);
+    assert.deepEqual(await result.json(), {error});
+    assert.deepEqual(reports, [{reason: error, upstreamStatus: status}]);
+  }
+});

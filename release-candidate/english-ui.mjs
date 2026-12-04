@@ -1,6 +1,20 @@
 // Stage 1: application chrome and workspace commands. Report data and Help
 // content have their own translation scope and are kept out of this pass.
 export const english = Object.freeze({
+  'Влез отново, за да качиш снимка.': 'Sign in again to upload a photo.',
+  'Този акаунт няма право да качва общи снимки.': 'This account cannot upload shared photos.',
+  'Файлът трябва да е валидна JPG, PNG или WebP снимка до 40 мегапиксела.': 'Use a valid JPG, PNG, or WebP image up to 40 megapixels.',
+  'Вече се качва снимка. Изчакай и опитай отново.': 'An upload is already running. Wait and try again.',
+  'GitHub отхвърли сървърния токен на галерията.': 'GitHub rejected the gallery server token.',
+  'GitHub отказа запис. Провери правата на токена и правилата на хранилището.': 'GitHub denied the write. Check the token permissions and repository rules.',
+  'GitHub не намери хранилището или текущият токен няма достъп до него.': 'GitHub could not find the repository, or the token cannot access it.',
+  'GitHub върна конфликт при запис. Опитай отново.': 'GitHub reported a write conflict. Try again.',
+  'GitHub отхвърли записа. Провери правилата на клона main.': 'GitHub rejected the write. Check the rules for the main branch.',
+  'Достигнат е лимитът за заявки към GitHub. Опитай по-късно.': 'GitHub request limit reached. Try again later.',
+  'GitHub не отговори навреме. Опитай отново.': 'GitHub did not respond in time. Try again.',
+  'Сървърът не успя да се свърже с GitHub. Опитай отново.': 'The server could not reach GitHub. Try again.',
+  'Качването не беше потвърдено. Опитай отново.': 'The upload was not confirmed. Try again.',
+
   'Свойства…': 'Properties…',
   'Свойства на детайла…': 'Panel properties…',
   'Уред — име и снимка…': 'Appliance name and photo…',

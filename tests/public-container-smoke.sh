@@ -20,7 +20,7 @@ const probe = (path, {host = 'nediq.eu', origin = 'https://nediq.eu', method = '
     request({hostname: '127.0.0.1', port: 8080, path, method, headers: {host, origin}}, async response => {
       const parts = [];
       for await (const chunk of response) parts.push(chunk);
-      resolve({status: response.statusCode, body: Buffer.concat(parts).toString()});
+      resolve({status: response.statusCode, location: response.headers.location, body: Buffer.concat(parts).toString()});
     }).on('error', reject).end();
   });
 let page;
@@ -41,6 +41,9 @@ assert.equal((await probe('/release.json', {host: probeHost})).status, 200);
 assert.equal((await probe('/app-shell.css', {host: probeHost})).status, 200);
 assert.equal((await probe('/', {host: probeHost})).status, 403);
 assert.equal((await probe('/staging-api', {host: probeHost, method: 'POST'})).status, 403);
+const repositorySpace = await probe('/repository-space.json');
+assert.equal(repositorySpace.status, 302);
+assert.equal(repositorySpace.location, 'https://nedkoradev.github.io/kitchen-calculator/repository-space.json');
 const catalog = await probe('/materials/default.json');
 assert.equal(catalog.status, 200);
 assert.ok(JSON.parse(catalog.body).pdcMaterials.length > 0);
