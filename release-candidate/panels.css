@@ -1099,3 +1099,26 @@ body.ned-shell dialog#projectStructure {
 html body.ned-shell > main:has(> #projectStructure) > #outlinePanel {
   display: none !important;
 }
+
+body.ned-shell .v3SceneContext:popover-open {
+  position: fixed;
+  inset: auto;
+  margin: 0;
+  box-sizing: border-box;
+  min-width: min(165px, calc(100vw - 12px)) !important;
+  width: 220px;
+  overflow: auto;
+  overscroll-behavior: contain;
+  color: var(--nd-text);
+  background: var(--nd-raised, white);
+  border: 1px solid var(--nd-border, #bdc9d7);
+  border-radius: 7px;
+  padding: 5px;
+  box-shadow: 0 6px 22px #0003;
+}
+body.ned-shell .v3SceneContext:popover-open > button {
+  width: 100%;
+  min-height: 36px;
+  text-align: left;
+  white-space: normal;
+}

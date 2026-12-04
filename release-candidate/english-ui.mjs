@@ -1,6 +1,10 @@
 // Stage 1: application chrome and workspace commands. Report data and Help
 // content have their own translation scope and are kept out of this pass.
 export const english = Object.freeze({
+  'Завъртане': 'Rotation',
+  '↶ 90° наляво': '↶ 90° left',
+  '↷ 90° надясно': '↷ 90° right',
+
   'Нови общи снимки': 'New shared photos',
   'Обща снимка': 'Shared photo',
   'Качените тук снимки са публични.': 'Photos uploaded here are public.',

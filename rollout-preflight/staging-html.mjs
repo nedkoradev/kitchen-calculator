@@ -107,6 +107,18 @@ function buildPreview(source, {enabled, settings}) {
     if (html.split(original).length !== 2) throw new Error('Expected one v3 item properties renderer seam: ' + original.slice(0, 60));
     html = html.replace(original, replacement);
   }
+  const contextMenu = [
+    ["const menu=document.createElement('div');menu.id='assemblyContext';",
+      "const menu=document.createElement('div');menu.id='assemblyContext';\nconst sceneContext=installSceneContextMenu(menu,rotateSelectedPart);"],
+    ["function closeMenu(){menu.style.display='none'}", "function closeMenu(){sceneContext.close()}"],
+    [" menu.style.left=Math.min(e.clientX,window.innerWidth-165)+'px';\n menu.style.top=Math.min(e.clientY,window.innerHeight-90)+'px';menu.style.display='block';",
+      " sceneContext.open(e);"],
+  ];
+  for (const [original, replacement] of contextMenu) {
+    if (html.split(original).length !== 2) throw new Error('Expected one scene context-menu seam');
+    html = html.replace(original, replacement);
+  }
+  html = html.replace('<script type="module">', '<script type="module">\nimport {installSceneContextMenu} from "./release-candidate/scene-context-menu.mjs";');
   const css = '<link rel="stylesheet" href="./release-candidate/panels.css">';
   const helpImport = "import {installHelp} from './help-ui.mjs';";
   const reportReady = ' cost.append(note);';
