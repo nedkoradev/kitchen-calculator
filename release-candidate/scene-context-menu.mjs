@@ -1,4 +1,4 @@
-import {t} from './i18n.mjs';
+import {t, translateMarkup} from './i18n.mjs';
 import {decorateAction} from '../icons.mjs';
 
 const margin = 6;
@@ -67,6 +67,7 @@ export function installSceneContextMenu(menu, rotate) {
   });
 
   function open(event) {
+    translateMarkup(menu);
     const trigger = document.createElement('button');
     trigger.type = 'button';
     trigger.setAttribute('aria-haspopup', 'true');

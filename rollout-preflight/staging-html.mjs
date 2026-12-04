@@ -152,6 +152,21 @@ function buildPreview(source, {enabled, settings}) {
     verticalToolsQuery.addEventListener('change', layoutV3Toolbar);
     layoutV3Toolbar();
     window.dispatchEvent(new Event('nediq-structure-ready'));
+    const inspectorPanel = $('inspectorPanel');
+    const compactInspector = matchMedia('(max-width:900px)');
+    let inspectorSelection = null;
+    window.addEventListener('ned-selection-change', () => {
+      const part = customParts.find(item => item.key === selected);
+      const next = part
+        ? JSON.stringify(part.assembly && !singleMemberSelection ? ['group', part.assembly] : ['part', part.key])
+        : null;
+      if (next === inspectorSelection) return;
+      inspectorSelection = next;
+      if (!compactInspector.matches) return;
+      if (next) openProperties();
+      else dockedInspector.close();
+    });
+
   `);
   const shellReady = 'dockedInspector=installInspector(';
   if (html.split(shellReady).length !== 2) throw new Error('Expected one workspace shell localisation seam');

@@ -1122,3 +1122,5 @@ body.ned-shell .v3SceneContext:popover-open > button {
   text-align: left;
   white-space: normal;
 }
+
+body.ned-shell #inspectorPanel .inspectorFoot { display: none !important; }
